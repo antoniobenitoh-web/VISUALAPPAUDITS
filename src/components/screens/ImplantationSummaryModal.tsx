@@ -12,6 +12,8 @@ import {
 import { DbService } from '../../services/dbService';
 import { SheetsService, SPREADSHEET_RETURNS_URL } from '../../services/sheetsService';
 import { AuthService } from '../../services/authService';
+import { ExcelService } from '../../services/excelService';
+import { ImageCompressionService } from '../../services/imageCompressionService';
 import {
   ACTIVE_IMPLANTATION_CAMPAIGN,
   buildFullAuditRecordFromImplantation
@@ -34,6 +36,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Trash2,
+  Upload,
   X,
   XCircle
 } from 'lucide-react';
@@ -103,6 +106,11 @@ export const ImplantationSummaryModal: React.FC<ImplantationSummaryModalProps> =
     stopTableCamera();
     setCameraInitError(null);
     try {
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      } catch {}
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: preferredFacing },
@@ -111,6 +119,12 @@ export const ImplantationSummaryModal: React.FC<ImplantationSummaryModalProps> =
         },
         audio: false
       });
+      try {
+        const track = stream.getVideoTracks()[0];
+        if (track && typeof track.applyConstraints === 'function') {
+          await track.applyConstraints({ advanced: [{ zoom: 1 } as any] });
+        }
+      } catch {}
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
@@ -209,95 +223,32 @@ export const ImplantationSummaryModal: React.FC<ImplantationSummaryModalProps> =
   const completedVisuals = consolidatedVisuals.filter((v) => v.estadoVisual !== 'Pendiente').length;
   const visualIncidents = consolidatedVisuals.filter((v) => v.estadoVisual === 'Incidencia');
 
-  // Validación automática de encuadre de toda la mesa (detecta si la mesa sale cortada por los laterales)
-  const validateAndApplyTablePhoto = (dataUrl: string, forceCutSidesError = false) => {
-    if (forceCutSidesError) {
-      setTablePhotoUrl(dataUrl);
-      setTablePhotoError(
-        'Error: La mesa sale cortada de los laterales. No se ven los dos extremos completos de la mesa ni todos los dispositivos en vista alzada. Por favor, aléjate un poco y repite la foto mostrando toda la mesa completa.'
-      );
-      setIsTableCameraOpen(false);
-      return;
-    }
-
-    const img = new Image();
-    img.onload = () => {
-      // Si la foto es demasiado estrecha/vertical (ratio < 0.85) o corta los laterales del encuadre,
-      // avisamos que la mesa sale cortada de los laterales y pedimos repetirla.
-      const aspectRatio = img.width / Math.max(1, img.height);
-      if (aspectRatio < 0.82) {
-        setTablePhotoUrl(dataUrl);
-        setTablePhotoError(
-          'Error: La mesa sale cortada de los laterales (encuadre demasiado estrecho). Haz una foto alzada abarcando ambos extremos laterales de la mesa y vuelve a intentarlo.'
-        );
-      } else {
-        setTablePhotoUrl(dataUrl);
-        setTablePhotoError(null);
+  // Guardar directamente la foto en 1x de toda la mesa completa sin cuadrículas ni bloqueos
+  const validateAndApplyTablePhoto = (dataUrl: string) => {
+    setTablePhotoUrl(dataUrl);
+    setTablePhotoError(null);
+    setIsTableCameraOpen(false);
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
       }
-      setIsTableCameraOpen(false);
-    };
-    img.src = dataUrl;
+    } catch {}
   };
 
-  // Captura real desde cámara de vídeo analizando bordes laterales
+  // Captura real desde cámara en 1x
   const handleCaptureLiveTablePhoto = () => {
     if (!videoRef.current) return;
     const video = videoRef.current;
-    const vw = video.videoWidth || 1280;
-    const vh = video.videoHeight || 720;
 
     const canvas = document.createElement('canvas');
-    canvas.width = 1280;
-    canvas.height = 800;
+    canvas.width = video.videoWidth || 1280;
+    canvas.height = video.videoHeight || 720;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-    // Analizar márgenes laterales izquierdo (0..5%) y derecho (95..100%) frente al centro (30..70%)
-    // Si el usuario está demasiado cerca de la mesa y corta los extremos laterales, el brillo/color del tablero
-    // ocupa el 100% hasta el borde mismo sin margen lateral de pasillo/suelo.
-    try {
-      const leftEdge = ctx.getImageData(0, Math.floor(canvas.height * 0.35), 35, Math.floor(canvas.height * 0.35)).data;
-      const rightEdge = ctx.getImageData(
-        canvas.width - 35,
-        Math.floor(canvas.height * 0.35),
-        35,
-        Math.floor(canvas.height * 0.35)
-      ).data;
-      const centerArea = ctx.getImageData(
-        Math.floor(canvas.width * 0.4),
-        Math.floor(canvas.height * 0.35),
-        70,
-        Math.floor(canvas.height * 0.35)
-      ).data;
-
-      const avgBrightness = (arr: Uint8ClampedArray) => {
-        let sum = 0;
-        const count = arr.length / 4;
-        for (let i = 0; i < arr.length; i += 4) {
-          sum += (arr[i] + arr[i + 1] + arr[i + 2]) / 3;
-        }
-        return sum / Math.max(1, count);
-      };
-
-      const leftB = avgBrightness(leftEdge);
-      const rightB = avgBrightness(rightEdge);
-      const centerB = avgBrightness(centerArea);
-
-      // Si el vídeo original es muy vertical (vw < vh * 0.78) y los bordes laterales tienen exactamente
-      // la misma luminancia de tablero que el centro (mesa cortada a sangre en ambos lados):
-      const isTooNarrowAndCut =
-        vw < vh * 0.78 &&
-        Math.abs(leftB - centerB) < 6 &&
-        Math.abs(rightB - centerB) < 6;
-
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-      validateAndApplyTablePhoto(dataUrl, isTooNarrowAndCut);
-    } catch {
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-      validateAndApplyTablePhoto(dataUrl, false);
-    }
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+    validateAndApplyTablePhoto(dataUrl);
   };
 
   // Generador de foto de prueba para demostrar en móvil/ordenador (Mesa completa OK vs Mesa cortada en laterales)
@@ -466,9 +417,10 @@ export const ImplantationSummaryModal: React.FC<ImplantationSummaryModalProps> =
       DbService.clearImplantationDraft(store.tiendaId);
 
       // Actualizar automáticamente la Auditoría Completa de la tienda:
-      // - Guarda esta Mesa 1 Cara 1 (P01..P05 nuevos + P06..P11 mantenidos con posición reajustada)
+      // - Guarda esta Mesa 1 Cara 1 (P01..P05 nuevos con su foto de evidencia individual + P06..P11 mantenidos con posición reajustada)
       // - Ajusta los números de posición de Mesa 1 Cara 2 (P12..P22 / P12..P21)
       // - Mantiene intactos el resto de espacios de la Auditoría Completa
+      // - Sincroniza las fotos de evidencia y el Excel actualizado con Google Drive / Google Sheets igual que en Auditoría Completa
       try {
         const preAudit =
           DbService.getPreImplantationAuditForStore(store.tiendaId) ||
@@ -481,6 +433,21 @@ export const ImplantationSummaryModal: React.FC<ImplantationSummaryModalProps> =
           preAudit
         );
         DbService.saveAuditRecord(fullAuditRecord);
+
+        try {
+          const { base64: excelBase64, filename: excelFilename } =
+            await ExcelService.generateAuditExcelBase64(fullAuditRecord);
+          const driveFolderId = DbService.getGoogleDriveFolderId();
+          await SheetsService.syncAuditToSheets(fullAuditRecord, {
+            excelBase64,
+            excelFilename,
+            driveFolderId
+          });
+          fullAuditRecord.sincronizadoSheets = true;
+          DbService.saveAuditRecord(fullAuditRecord);
+        } catch (syncErr) {
+          console.warn('Aviso al sincronizar fotos de Nueva Implantación con Drive/Sheets:', syncErr);
+        }
       } catch (e) {
         console.warn('No se pudo actualizar el reporte vigente automático tras la implantación:', e);
       }
@@ -1230,94 +1197,105 @@ export const ImplantationSummaryModal: React.FC<ImplantationSummaryModalProps> =
       </div>
 
       {/* =====================================================================
-          MODAL DE CÁMARA PARA LA FOTO ALZADA DE TODA LA MESA COMPLETA
+          MODAL DE CÁMARA EN PANTALLA COMPLETA (1x SIN CUADRÍCULAS) PARA LA FOTO DE TODA LA MESA COMPLETA
           ===================================================================== */}
       {isTableCameraOpen && (
-        <div className="fixed inset-0 z-60 bg-slate-950/95 flex flex-col justify-between p-4 sm:p-6 text-white animate-fadeIn">
-          {/* Cabecera cámara */}
-          <div className="flex items-center justify-between max-w-2xl mx-auto w-full">
+        <div className="fixed inset-0 z-70 w-screen h-dvh bg-black text-white flex flex-col justify-between overflow-hidden select-none animate-fadeIn">
+          {/* Visor limpio en 1x a pantalla completa sin cuadrículas ni marcos */}
+          <div className="absolute inset-0 w-full h-full bg-black flex items-center justify-center">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              autoPlay
+              className={`w-full h-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
+            />
+
+            {cameraInitError && (
+              <div className="p-6 text-center space-y-4 z-10">
+                <Camera className="w-12 h-12 text-teal-400 mx-auto" />
+                <p className="text-xs sm:text-sm font-bold text-slate-200 max-w-md">
+                  {cameraInitError}
+                </p>
+                <label className="px-5 py-3.5 bg-[#009ca6] hover:bg-[#008992] rounded-2xl text-xs sm:text-sm font-black cursor-pointer inline-flex items-center gap-2 shadow-lg">
+                  <Upload className="w-4 h-4" />
+                  <span>Abrir Cámara / Galería</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const compressed = await ImageCompressionService.compressImage(file);
+                      validateAndApplyTablePhoto(compressed);
+                    }}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* Barra superior flotante limpia */}
+          <div className="relative z-20 px-4 py-3.5 bg-gradient-to-b from-black/80 via-black/40 to-transparent flex items-center justify-between gap-3">
             <div>
               <span className="text-[10px] font-black uppercase tracking-wider text-[#ff6900] block">
-                Paso Obligatorio · Vista Alzada
+                1x · Pantalla Completa
               </span>
-              <h3 className="text-sm sm:text-base font-black text-white">
+              <h3 className="text-sm sm:text-base font-black text-white drop-shadow">
                 Foto de Toda la Mesa Completa ({store.nombreTienda})
               </h3>
             </div>
             <button
               type="button"
-              onClick={() => setIsTableCameraOpen(false)}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+              onClick={() => {
+                setIsTableCameraOpen(false);
+                try {
+                  if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                  }
+                } catch {}
+              }}
+              className="px-3.5 py-2 rounded-xl bg-black/60 hover:bg-black/80 border border-white/20 text-xs font-black text-white cursor-pointer backdrop-blur-xs"
             >
-              <X className="w-5 h-5" />
+              Cerrar
             </button>
           </div>
 
-          {/* Visor con guías de encuadre de toda la mesa y márgenes laterales */}
-          <div className="my-auto max-w-2xl mx-auto w-full space-y-3">
-            <div className="relative w-full aspect-16/10 bg-black rounded-3xl overflow-hidden border-2 border-teal-400/70 shadow-2xl">
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                autoPlay
-                className="w-full h-full object-cover"
-              />
+          {/* Controles inferiores flotantes en 1x */}
+          <div className="relative z-20 px-4 py-5 bg-gradient-to-t from-black/85 via-black/50 to-transparent">
+            <div className="max-w-md mx-auto w-full flex items-center gap-3">
+              <label
+                className="w-12 h-12 rounded-2xl bg-black/60 hover:bg-black/80 border border-white/25 text-white flex items-center justify-center cursor-pointer shrink-0 backdrop-blur-xs"
+                title="Abrir cámara nativa o galería"
+              >
+                <Upload className="w-5 h-5" />
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const compressed = await ImageCompressionService.compressImage(file);
+                    validateAndApplyTablePhoto(compressed);
+                  }}
+                  className="hidden"
+                />
+              </label>
 
-              {/* Guía superpuesta para encuadrar toda la mesa sin cortar los laterales */}
-              <div className="absolute inset-0 pointer-events-none p-3 sm:p-5 flex flex-col justify-between">
-                <div className="flex items-center justify-between text-[10px] sm:text-xs font-black">
-                  <span className="bg-emerald-600/90 text-white px-2.5 py-1 rounded-lg shadow">
-                    ← Margen Lateral Izquierdo
-                  </span>
-                  <span className="bg-slate-900/90 text-teal-300 border border-teal-400/40 px-3 py-1 rounded-lg">
-                    Vista Alzada · Dispositivos + Mesa Entera
-                  </span>
-                  <span className="bg-emerald-600/90 text-white px-2.5 py-1 rounded-lg shadow">
-                    Margen Lateral Derecho →
-                  </span>
-                </div>
-
-                {/* Marco central donde debe entrar toda la mesa de extremo a extremo */}
-                <div className="flex-1 my-2 border-2 border-dashed border-emerald-400/90 rounded-2xl bg-emerald-500/5 flex flex-col items-center justify-center px-4 text-center">
-                  <span className="text-xs sm:text-sm font-black text-white drop-shadow">
-                    Encuadra TODA LA MESA COMPLETA dentro de este marco
-                  </span>
-                  <span className="text-[11px] text-amber-300 font-bold mt-1 drop-shadow">
-                    ⚠ Si la mesa sale cortada por los laterales dará error y pedirá repetirla
-                  </span>
-                </div>
-
-                <div className="text-center">
-                  <span className="inline-block bg-black/75 text-slate-200 text-[11px] font-semibold px-3 py-1 rounded-full">
-                    Aléjate lo suficiente para que se vean los dos extremos de la mesa y los
-                    dispositivos arriba
-                  </span>
-                </div>
-              </div>
-
-              {cameraInitError && (
-                <div className="absolute inset-0 bg-slate-900/90 flex flex-col items-center justify-center p-6 text-center">
-                  <Camera className="w-10 h-10 text-teal-400 mb-2" />
-                  <p className="text-xs sm:text-sm font-bold text-slate-200 max-w-md">
-                    {cameraInitError}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Botones de acción y simulación para probar tanto foto válida como error por corte lateral */}
-            <div className="space-y-2.5">
               {cameraActive && (
-                <div className="flex gap-2">
+                <>
                   <button
                     type="button"
                     onClick={handleCaptureLiveTablePhoto}
-                    className="flex-1 py-4 bg-gradient-to-r from-emerald-500 to-[#009ca6] hover:brightness-110 text-white font-black rounded-2xl text-sm flex items-center justify-center gap-2 shadow-xl cursor-pointer"
+                    className="flex-1 py-4 bg-gradient-to-r from-emerald-500 to-[#009ca6] hover:brightness-110 text-white font-black rounded-2xl text-sm flex items-center justify-center gap-2 shadow-2xl cursor-pointer"
                   >
                     <Camera className="w-5 h-5" />
-                    <span>Capturar Foto de Toda la Mesa</span>
+                    <span>Capturar Foto (1x)</span>
                   </button>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -1325,43 +1303,14 @@ export const ImplantationSummaryModal: React.FC<ImplantationSummaryModalProps> =
                       setFacingMode(next);
                       startTableCamera(next);
                     }}
-                    className="px-4 py-4 bg-white/10 hover:bg-white/20 text-white font-bold rounded-2xl text-xs cursor-pointer"
+                    className="w-12 h-12 rounded-2xl bg-black/60 hover:bg-black/80 border border-white/25 text-white flex items-center justify-center cursor-pointer shrink-0 backdrop-blur-xs"
+                    title="Girar cámara"
                   >
-                    Girar cámara
+                    <RotateCcw className="w-4 h-4" />
                   </button>
-                </div>
+                </>
               )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => handleGenerateSimulatedTablePhoto(false)}
-                  className="py-3.5 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black rounded-2xl text-xs flex items-center justify-center gap-2 cursor-pointer shadow-md transition"
-                >
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>Capturar Mesa Completa (Correcta)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleGenerateSimulatedTablePhoto(true)}
-                  className="py-3.5 px-4 bg-rose-600 hover:bg-rose-500 text-white font-black rounded-2xl text-xs flex items-center justify-center gap-2 cursor-pointer shadow-md transition"
-                >
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>Simular Mesa Cortada de Laterales (Ver Error)</span>
-                </button>
-              </div>
             </div>
-          </div>
-
-          <div className="max-w-2xl mx-auto w-full text-center">
-            <button
-              type="button"
-              onClick={() => setIsTableCameraOpen(false)}
-              className="text-xs font-bold text-slate-400 hover:text-white cursor-pointer"
-            >
-              Cancelar y volver al resumen
-            </button>
           </div>
         </div>
       )}

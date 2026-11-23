@@ -26,6 +26,7 @@ import {
   ShieldCheck,
   Smartphone,
   Trash2,
+  Upload,
   AlertTriangle,
   X
 } from 'lucide-react';
@@ -241,6 +242,12 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
         },
         audio: false
       });
+      try {
+        const track = stream.getVideoTracks()[0];
+        if (track && typeof track.applyConstraints === 'function') {
+          await track.applyConstraints({ advanced: [{ zoom: 1 } as any] });
+        }
+      } catch {}
       streamRef.current = stream;
       setCameraActive(true);
       if (videoRef.current) {
@@ -330,7 +337,10 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
     : Boolean(motivoIncidenciaOut) ||
       (outRetiradaConfirmed && (isOutExemptFromImei || imeiOut.trim().length >= 4));
 
-  const canSaveFinal = isStep1Complete && isOutStepComplete;
+  const isPhotoExempt = motivoIncidenciaIn === 'Material no recibido en tienda';
+  const isPhotoComplete = Boolean(fotoInUrl) || isPhotoExempt;
+
+  const canSaveFinal = isStep1Complete && isOutStepComplete && isPhotoComplete;
 
   const handleSaveAndFinishPosition = () => {
     if (isSmartBandToWatch5Swap && !isOutStepComplete) {
@@ -342,6 +352,11 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
 
     if (!esDummyNuevo && !motivoIncidenciaIn && !inValidation.valid) {
       alert('Introduce, escanea o confirma el IMEI del Xiaomi Watch 5 / dispositivo instalado.');
+      return;
+    }
+
+    if (!isPhotoComplete) {
+      alert('Debes tomar la fotografía de evidencia del dispositivo instalado antes de guardar el puesto.');
       return;
     }
 
@@ -458,33 +473,118 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
             {tempCapturedPhoto ? (
               <img src={tempCapturedPhoto} alt="Evidencia" className="w-full h-full object-cover" />
             ) : (
-              <video
-                ref={(el) => {
-                  videoRef.current = el;
-                  if (el && streamRef.current && el.srcObject !== streamRef.current) {
-                    el.srcObject = streamRef.current;
-                    el.play().catch(() => {});
-                  }
-                }}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-              />
+              <>
+                <video
+                  ref={(el) => {
+                    videoRef.current = el;
+                    if (el && streamRef.current && el.srcObject !== streamRef.current) {
+                      el.srcObject = streamRef.current;
+                      el.play().catch(() => {});
+                    }
+                  }}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`w-full h-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
+                />
+                {!cameraActive && (
+                  <div className="p-6 text-center space-y-3 z-10">
+                    <Camera className="w-12 h-12 text-slate-500 mx-auto animate-pulse" />
+                    <p className="text-xs text-slate-400">
+                      {cameraError || 'Iniciando cámara en directo...'}
+                    </p>
+                    <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#009ca6] text-white rounded-xl text-xs font-bold cursor-pointer hover:bg-[#008992] transition">
+                      <Upload className="w-4 h-4" />
+                      <span>Abrir Cámara / Galería</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={handleFilePhotoUpload}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                )}
+              </>
             )}
+
+            {/* OVERLAY DEL MARCO GUÍA SEGÚN DIRECTRIZ (IDÉNTICO A AUDITORÍA COMPLETA PARA DISPOSITIVO + CARTELA) */}
+            <div className="absolute inset-3 sm:inset-4 pointer-events-none border-2 border-dashed border-teal-400/80 rounded-2xl flex flex-col justify-between p-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]">
+              <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-teal-300 rounded-tl-sm" />
+              <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-teal-300 rounded-tr-sm" />
+              <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-teal-300 rounded-bl-sm" />
+              <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-teal-300 rounded-br-sm" />
+
+              {/* Zona Superior: Dispositivo en Peana (60%) */}
+              <div className="flex-[60] border border-dashed border-teal-400/40 rounded-xl flex flex-col items-center justify-center p-2 bg-teal-500/10 backdrop-blur-[0.5px]">
+                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/80 text-teal-300 text-[10px] font-black border border-teal-400/40 shadow-xs mb-1">
+                  <Smartphone className="w-3 h-3" />
+                  <span>1. Dispositivo en Soporte</span>
+                </div>
+                <span className="text-[9px] text-teal-200/80 font-medium">Encuadrar terminal erguido</span>
+              </div>
+
+              {/* Separador con etiqueta */}
+              <div className="my-1 border-t border-teal-400/50 border-dashed relative">
+                <span className="absolute left-1/2 -top-2 -translate-x-1/2 px-2 py-0.2 bg-slate-950/90 text-[8px] font-bold text-teal-300 uppercase tracking-widest rounded-full">
+                  Base de Mesa
+                </span>
+              </div>
+
+              {/* Zona Inferior: Cartela de Precio y Ficha Técnica (40%) */}
+              <div className="flex-[40] border border-dashed border-amber-400/50 rounded-xl flex flex-col items-center justify-center p-2 bg-amber-500/10 backdrop-blur-[0.5px]">
+                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/80 text-amber-300 text-[10px] font-black border border-amber-400/40 shadow-xs mb-1">
+                  <span>2. Ficha Técnica y Precio</span>
+                </div>
+                <span className="text-[9px] text-amber-200/90 font-medium">Cartela frontal y etiqueta visible</span>
+              </div>
+            </div>
+
+            {/* Indicador superior directo */}
+            <div className="absolute top-2 left-2 right-2 flex justify-between pointer-events-none">
+              <span className="px-2 py-0.5 bg-slate-950/80 text-teal-300 text-[9px] font-bold rounded-md border border-teal-500/30">
+                Formato 3:4 · 1x
+              </span>
+              {tempCapturedPhoto && (
+                <span className="px-2 py-0.5 bg-emerald-500 text-white text-[9px] font-black rounded-md flex items-center gap-1">
+                  <Check className="w-3 h-3" />
+                  Capturada
+                </span>
+              )}
+            </div>
           </div>
+
+          <p className="text-[11px] text-slate-400 mt-2 text-center max-w-xs">
+            Alinea el dispositivo colocado en el soporte arriba y su cartela/etiqueta en la parte inferior.
+          </p>
         </div>
 
         <div className="pt-3 border-t border-slate-800 flex flex-col gap-2.5">
           {!tempCapturedPhoto ? (
-            <button
-              type="button"
-              onClick={captureFromVideo}
-              disabled={isCompressing}
-              className="w-full py-4 bg-gradient-to-r from-[#009ca6] to-[#00b4bf] text-white font-black rounded-2xl shadow-lg cursor-pointer"
-            >
-              {isCompressing ? 'Procesando...' : 'Capturar Foto'}
-            </button>
+            <div className="flex items-center gap-2.5">
+              <label
+                className="w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition shrink-0"
+                title="Abrir cámara nativa o galería"
+              >
+                <Upload className="w-5 h-5" />
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleFilePhotoUpload}
+                  className="hidden"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={captureFromVideo}
+                disabled={isCompressing}
+                className="flex-1 py-4 bg-gradient-to-r from-[#009ca6] to-[#00b4bf] text-white font-black rounded-2xl shadow-lg cursor-pointer"
+              >
+                {isCompressing ? 'Procesando...' : 'Capturar Foto de Evidencia'}
+              </button>
+            </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
               <button
@@ -1264,6 +1364,83 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
             );
           })()}
         </div>
+
+        {/* ================================================================
+            SECCIÓN OBLIGATORIA: FOTO DE EVIDENCIA DEL DISPOSITIVO COLOCADO
+            (IDÉNTICA A AUDITORÍA COMPLETA · SOLO DISPOSITIVO NUEVO)
+            ================================================================ */}
+        <div className="pt-3 border-t border-slate-200 space-y-3">
+          {!fotoInUrl ? (
+            <div className="space-y-2.5">
+              <div className="p-3.5 bg-amber-50 border border-amber-200/90 rounded-2xl flex items-center gap-3 text-left shadow-2xs">
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <Camera className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h5 className="text-xs font-black text-amber-900 leading-tight">
+                    {isPhotoExempt
+                      ? 'Foto de Evidencia (Opcional por material no recibido)'
+                      : 'Foto de Evidencia Obligatoria (Dispositivo Colocado)'}
+                  </h5>
+                  <p className="text-[11px] text-amber-700 mt-0.5 leading-snug">
+                    Haz la fotografía del nuevo <strong>{assignment.modeloEntrante}</strong> colocado y su cartela para que quede registrada en la Auditoría Completa.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTempCapturedPhoto(null);
+                  setCameraTarget('in_photo');
+                }}
+                className="w-full py-3.5 bg-gradient-to-r from-[#104a60] to-[#009ca6] hover:from-[#0a3343] hover:to-[#008992] text-white font-black rounded-2xl text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-teal-900/20 active:scale-[0.98] cursor-pointer"
+              >
+                <Camera className="w-4 h-4 text-teal-200" />
+                <span>
+                  {isPhotoExempt
+                    ? 'Tomar Foto de Evidencia (Opcional)'
+                    : 'Tomar Foto de Evidencia (Obligatoria)'}
+                </span>
+              </button>
+            </div>
+          ) : (
+            <div className="p-3.5 bg-emerald-50/90 border border-emerald-200 rounded-2xl flex items-center justify-between gap-3 text-left shadow-2xs">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-12 h-16 rounded-xl overflow-hidden border border-emerald-300 shrink-0 bg-black flex items-center justify-center shadow-xs">
+                  <img src={fotoInUrl} alt="Evidencia" className="w-full h-full object-cover" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-emerald-800 font-black text-xs">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Foto de Evidencia Adjuntada</span>
+                  </div>
+                  <p className="text-[11px] text-emerald-700 mt-0.5 truncate">
+                    Se guardará automáticamente en Auditoría Completa
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTempCapturedPhoto(fotoInUrl);
+                      setCameraTarget('in_photo');
+                    }}
+                    className="text-[11px] text-[#009ca6] hover:underline font-bold mt-1 inline-block cursor-pointer"
+                  >
+                    Ver / Cambiar Foto
+                  </button>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFotoInUrl(undefined)}
+                className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl transition cursor-pointer"
+                title="Eliminar foto"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* FOOTER GUARDADO DIRECTO */}
@@ -1280,12 +1457,21 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
               : 'bg-gradient-to-r from-[#009ca6] to-[#00b4bf] text-white cursor-pointer hover:brightness-110'
           }`}
         >
-          <ShieldCheck className="w-5 h-5" />
-          <span>
-            {isSmartBandToWatch5Swap
-              ? `Confirmar Retirada de Smart Band 10 Pro e Instalación de Watch 5 (P${String(position.posicionNumero).padStart(2, '0')})`
-              : `Confirmar Instalación Puesto ${String(position.posicionNumero).padStart(2, '0')}`}
-          </span>
+          {!isPhotoComplete ? (
+            <>
+              <Lock className="w-4 h-4" />
+              <span>Guardar y Validar (Requiere Foto de Evidencia)</span>
+            </>
+          ) : (
+            <>
+              <ShieldCheck className="w-5 h-5" />
+              <span>
+                {isSmartBandToWatch5Swap
+                  ? `Confirmar Retirada de Smart Band 10 Pro e Instalación de Watch 5 (P${String(position.posicionNumero).padStart(2, '0')})`
+                  : `Confirmar Instalación Puesto ${String(position.posicionNumero).padStart(2, '0')}`}
+              </span>
+            </>
+          )}
         </button>
       </div>
 

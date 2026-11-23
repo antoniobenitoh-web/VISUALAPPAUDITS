@@ -471,10 +471,28 @@ export const ImplantationOverviewScreen: React.FC<ImplantationOverviewScreenProp
 
   useEffect(() => {
     if (visualCameraTarget && !tempVisualPhoto) {
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      } catch {}
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         navigator.mediaDevices
-          .getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-          .then((stream) => {
+          .getUserMedia({
+            video: {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
+            },
+            audio: false
+          })
+          .then(async (stream) => {
+            try {
+              const track = stream.getVideoTracks()[0];
+              if (track && typeof track.applyConstraints === 'function') {
+                await track.applyConstraints({ advanced: [{ zoom: 1 } as any] });
+              }
+            } catch {}
             streamRef.current = stream;
             setCameraActive(true);
             if (videoRef.current) {
@@ -3078,135 +3096,166 @@ export const ImplantationOverviewScreen: React.FC<ImplantationOverviewScreenProp
         </div>
       )}
 
-      {/* MODAL DE CÁMARA PARA PARTE VISUAL (PASO 1 ANTIGUA / PASO 2 NUEVA) */}
+      {/* MODAL DE CÁMARA EN PANTALLA COMPLETA (1x SIN CUADRÍCULAS) PARA POSM: WALL, MINIWALL, COLUMNA, TOP TABLE, LUMINOSO Y CUBRECESTAS */}
       {visualCameraTarget && activeVisualDef && (
-        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-5 text-white space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-teal-400 block">
-                  {visualCameraTarget.step === 'antigua'
-                    ? 'PASO 1 · Fotografía Cartelería / Lona Antigua'
-                    : 'PASO 2 · Fotografía Nueva Cartelería Instalada'}
-                </span>
-                <h3 className="text-sm sm:text-base font-black">{activeVisualDef.nombreElemento}</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  stopCamera();
-                  setVisualCameraTarget(null);
-                  setTempVisualPhoto(null);
-                }}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 text-xs font-bold cursor-pointer"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            <div className="relative aspect-[3/2] w-full bg-black rounded-2xl overflow-hidden border-2 border-dashed border-teal-400/70 flex items-center justify-center">
-              {tempVisualPhoto ? (
-                <img
-                  src={tempVisualPhoto}
-                  alt="Preview PLV"
-                  className="w-full h-full object-cover"
+        <div className="fixed inset-0 z-70 w-screen h-dvh bg-black text-white flex flex-col justify-between overflow-hidden select-none">
+          {/* Visor de cámara limpio a pantalla completa en 1x (sin cuadrículas ni marcos) */}
+          <div className="absolute inset-0 w-full h-full bg-black flex items-center justify-center">
+            {tempVisualPhoto ? (
+              <img
+                src={tempVisualPhoto}
+                alt="Vista previa POSM"
+                className="w-full h-full object-contain bg-black"
+              />
+            ) : (
+              <>
+                <video
+                  ref={(el) => {
+                    videoRef.current = el;
+                    if (el && streamRef.current && el.srcObject !== streamRef.current) {
+                      el.srcObject = streamRef.current;
+                      el.play().catch(() => {});
+                    }
+                  }}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`w-full h-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
                 />
-              ) : (
-                <>
-                  <video
-                    ref={(el) => {
-                      videoRef.current = el;
-                      if (el && streamRef.current && el.srcObject !== streamRef.current) {
-                        el.srcObject = streamRef.current;
-                        el.play().catch(() => {});
-                      }
-                    }}
-                    autoPlay
-                    playsInline
-                    muted
-                    className={`w-full h-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
-                  />
-                  {!cameraActive && (
-                    <div className="p-6 text-center space-y-3">
-                      <Camera className="w-10 h-10 text-slate-400 mx-auto" />
-                      <p className="text-xs text-slate-300">
-                        Encuadra el elemento PLV completo ({activeVisualDef.medidasOficiales})
-                      </p>
-                      <div className="flex flex-wrap justify-center gap-2">
-                        <label className="px-4 py-2.5 bg-[#009ca6] hover:bg-[#008992] rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-2">
-                          <Upload className="w-4 h-4" />
-                          <span>Abrir Cámara / Galería</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            capture="environment"
-                            onChange={async (e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              const compressed =
-                                await ImageCompressionService.compressImage(file);
-                              setTempVisualPhoto(compressed);
-                              stopCamera();
-                            }}
-                            className="hidden"
-                          />
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            generateDemoVisualPhoto(activeVisualDef, visualCameraTarget.step)
-                          }
-                          className="px-4 py-2.5 bg-white/10 hover:bg-white/20 border border-white/15 rounded-xl text-xs font-bold text-teal-200 cursor-pointer inline-flex items-center gap-1.5"
-                        >
-                          <Sparkles className="w-4 h-4" />
-                          <span>Generar Foto de Prueba Local</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </>
-              )}
+                {!cameraActive && (
+                  <div className="p-6 text-center space-y-4 z-10">
+                    <Camera className="w-12 h-12 text-slate-400 mx-auto" />
+                    <p className="text-xs sm:text-sm text-slate-300">
+                      Abre la cámara en 1x o selecciona una fotografía de tu galería
+                    </p>
+                    <label className="px-5 py-3.5 bg-[#009ca6] hover:bg-[#008992] rounded-2xl text-xs sm:text-sm font-black cursor-pointer inline-flex items-center gap-2 shadow-lg">
+                      <Upload className="w-4 h-4" />
+                      <span>Abrir Cámara / Galería</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const compressed = await ImageCompressionService.compressImage(file);
+                          setTempVisualPhoto(compressed);
+                          stopCamera();
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Barra superior flotante limpia */}
+          <div className="relative z-20 px-4 py-3.5 bg-gradient-to-b from-black/80 via-black/40 to-transparent flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="px-2 py-0.5 rounded-full bg-[#009ca6] text-white text-[10px] font-black uppercase">
+                  1x · Pantalla Completa
+                </span>
+                <span className="text-[10px] font-bold text-teal-300 uppercase truncate">
+                  {activeVisualDef.tipoMaterial}
+                </span>
+              </div>
+              <h3 className="text-sm sm:text-base font-black text-white truncate mt-0.5 drop-shadow">
+                {activeVisualDef.nombreElemento}
+              </h3>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                stopCamera();
+                setVisualCameraTarget(null);
+                setTempVisualPhoto(null);
+                try {
+                  if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                  }
+                } catch {}
+              }}
+              className="px-3.5 py-2 rounded-xl bg-black/60 hover:bg-black/80 border border-white/20 text-xs font-black text-white cursor-pointer shrink-0 backdrop-blur-xs"
+            >
+              Cerrar
+            </button>
+          </div>
+
+          {/* Controles inferiores flotantes */}
+          <div className="relative z-20 px-4 py-5 bg-gradient-to-t from-black/85 via-black/50 to-transparent">
+            <div className="max-w-md mx-auto w-full flex items-center justify-center gap-3">
               {tempVisualPhoto ? (
-                <>
+                <div className="grid grid-cols-2 gap-3 w-full">
                   <button
                     type="button"
                     onClick={() => setTempVisualPhoto(null)}
-                    className="px-4 py-2.5 bg-slate-800 rounded-xl text-xs font-bold cursor-pointer"
+                    className="py-3.5 px-4 bg-white/15 hover:bg-white/25 border border-white/20 rounded-2xl text-xs sm:text-sm font-black text-white cursor-pointer backdrop-blur-xs"
                   >
-                    Repetir
+                    Repetir Foto
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleSaveVisualPhoto(tempVisualPhoto)}
-                    className="px-5 py-2.5 bg-[#009ca6] hover:bg-[#008992] rounded-xl text-xs font-black cursor-pointer flex items-center gap-1.5"
+                    onClick={() => {
+                      handleSaveVisualPhoto(tempVisualPhoto);
+                      try {
+                        if (document.fullscreenElement && document.exitFullscreen) {
+                          document.exitFullscreen().catch(() => {});
+                        }
+                      } catch {}
+                    }}
+                    className="py-3.5 px-5 bg-[#009ca6] hover:bg-[#008992] rounded-2xl text-xs sm:text-sm font-black text-white cursor-pointer flex items-center justify-center gap-2 shadow-xl"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Guardar Evidencia PLV</span>
+                    <span>Guardar Foto</span>
                   </button>
-                </>
+                </div>
               ) : (
                 cameraActive && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!videoRef.current) return;
-                      const canvas = document.createElement('canvas');
-                      canvas.width = videoRef.current.videoWidth || 1280;
-                      canvas.height = videoRef.current.videoHeight || 720;
-                      const ctx = canvas.getContext('2d');
-                      if (!ctx) return;
-                      ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
-                      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
-                      setTempVisualPhoto(dataUrl);
-                      stopCamera();
-                    }}
-                    className="w-full py-3 bg-[#009ca6] rounded-xl text-xs font-black cursor-pointer"
-                  >
-                    Capturar Fotografía Ahora
-                  </button>
+                  <div className="flex items-center gap-3 w-full">
+                    <label
+                      className="w-12 h-12 rounded-2xl bg-black/60 hover:bg-black/80 border border-white/25 text-white flex items-center justify-center cursor-pointer shrink-0 backdrop-blur-xs"
+                      title="Abrir cámara nativa o galería"
+                    >
+                      <Upload className="w-5 h-5" />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const compressed = await ImageCompressionService.compressImage(file);
+                          setTempVisualPhoto(compressed);
+                          stopCamera();
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!videoRef.current) return;
+                        const canvas = document.createElement('canvas');
+                        canvas.width = videoRef.current.videoWidth || 1280;
+                        canvas.height = videoRef.current.videoHeight || 720;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) return;
+                        ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                        setTempVisualPhoto(dataUrl);
+                        stopCamera();
+                      }}
+                      className="flex-1 py-4 bg-gradient-to-r from-[#009ca6] to-[#00b4bf] hover:brightness-110 rounded-2xl text-sm font-black text-white cursor-pointer flex items-center justify-center gap-2 shadow-2xl"
+                    >
+                      <Camera className="w-5 h-5" />
+                      <span>Capturar Foto (1x)</span>
+                    </button>
+                  </div>
                 )
               )}
             </div>

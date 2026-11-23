@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { StorePosmItem } from '../data/storePosmData';
 import { VisualElementAuditState, VisualIncidentMotivo } from '../types';
 import { ImageCompressionService } from '../services/imageCompressionService';
 import { 
   X, 
   Check, 
+  CheckCircle2,
   AlertTriangle, 
   Camera, 
   Ruler, 
@@ -12,7 +13,8 @@ import {
   Eye, 
   Trash2, 
   Layers, 
-  Maximize2 
+  Maximize2,
+  Upload
 } from 'lucide-react';
 
 interface PosmInspectModalProps {
@@ -48,6 +50,58 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
   const [fotoUrl, setFotoUrl] = useState<string | undefined>(initialState?.fotoNuevaUrl);
   const [isCompressing, setIsCompressing] = useState<boolean>(false);
   const [previewZoom, setPreviewZoom] = useState<string | null>(null);
+  const [isFullCameraOpen, setIsFullCameraOpen] = useState<boolean>(false);
+  const [tempCapturedPhoto, setTempCapturedPhoto] = useState<string | null>(null);
+  const [cameraActive, setCameraActive] = useState<boolean>(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  };
+
+  useEffect(() => {
+    if (isFullCameraOpen && !tempCapturedPhoto) {
+      try {
+        if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      } catch {}
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices
+          .getUserMedia({
+            video: {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
+            },
+            audio: false
+          })
+          .then(async (stream) => {
+            try {
+              const track = stream.getVideoTracks()[0];
+              if (track && typeof track.applyConstraints === 'function') {
+                await track.applyConstraints({ advanced: [{ zoom: 1 } as any] });
+              }
+            } catch {}
+            streamRef.current = stream;
+            setCameraActive(true);
+            if (videoRef.current) {
+              videoRef.current.srcObject = stream;
+              videoRef.current.play().catch(() => {});
+            }
+          })
+          .catch(() => setCameraActive(false));
+      }
+    } else {
+      stopCamera();
+    }
+    return () => stopCamera();
+  }, [isFullCameraOpen, tempCapturedPhoto]);
 
   // Helper para seleccionar la imagen oficial de referencia para Top Table / Filmina
   const getTopTableRefImage = (posmItem: StorePosmItem): string => {
@@ -386,24 +440,24 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
                 </span>
               </div>
             ) : (
-              <label className="border-2 border-dashed border-slate-300 hover:border-[#009ca6] rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition bg-slate-50 hover:bg-teal-50/40 text-center">
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handleCapturePhoto}
-                  className="hidden"
-                />
+              <button
+                type="button"
+                onClick={() => {
+                  setTempCapturedPhoto(null);
+                  setIsFullCameraOpen(true);
+                }}
+                className="w-full border-2 border-dashed border-slate-300 hover:border-[#009ca6] rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer transition bg-slate-50 hover:bg-teal-50/40 text-center"
+              >
                 <div className="w-10 h-10 rounded-full bg-[#104a60]/10 text-[#009ca6] flex items-center justify-center">
                   <Camera className="w-5 h-5" />
                 </div>
                 <span className="text-xs font-bold text-slate-700">
-                  {isCompressing ? 'Optimizando foto...' : 'Tomar o subir foto del elemento colocado'}
+                  {isCompressing ? 'Optimizando foto...' : 'Abrir cámara a pantalla completa (1x)'}
                 </span>
                 <span className="text-[10px] text-slate-400">
-                  Toca aquí para abrir la cámara del móvil o seleccionar archivo
+                  Toca aquí para abrir la cámara en pantalla completa sin cuadrículas
                 </span>
-              </label>
+              </button>
             )}
           </div>
 
@@ -513,6 +567,170 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
           <span className="text-white text-xs mt-3 bg-white/20 px-3 py-1 rounded-full">
             Toca en cualquier parte para cerrar
           </span>
+        </div>
+      )}
+
+      {/* Cámara POSM en Pantalla Completa (1x sin cuadrículas) */}
+      {isFullCameraOpen && (
+        <div className="fixed inset-0 z-70 w-screen h-dvh bg-black text-white flex flex-col justify-between overflow-hidden select-none">
+          <div className="absolute inset-0 w-full h-full bg-black flex items-center justify-center">
+            {tempCapturedPhoto ? (
+              <img
+                src={tempCapturedPhoto}
+                alt="Vista previa POSM"
+                className="w-full h-full object-contain bg-black"
+              />
+            ) : (
+              <>
+                <video
+                  ref={(el) => {
+                    videoRef.current = el;
+                    if (el && streamRef.current && el.srcObject !== streamRef.current) {
+                      el.srcObject = streamRef.current;
+                      el.play().catch(() => {});
+                    }
+                  }}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`w-full h-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
+                />
+                {!cameraActive && (
+                  <div className="p-6 text-center space-y-4 z-10">
+                    <Camera className="w-12 h-12 text-slate-400 mx-auto" />
+                    <p className="text-xs sm:text-sm text-slate-300">
+                      Abre la cámara en 1x o selecciona una fotografía de tu galería
+                    </p>
+                    <label className="px-5 py-3.5 bg-[#009ca6] hover:bg-[#008992] rounded-2xl text-xs sm:text-sm font-black cursor-pointer inline-flex items-center gap-2 shadow-lg">
+                      <Upload className="w-4 h-4" />
+                      <span>Abrir Cámara / Galería</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={async (e) => {
+                          await handleCapturePhoto(e);
+                          setIsFullCameraOpen(false);
+                          try {
+                            if (document.fullscreenElement && document.exitFullscreen) {
+                              document.exitFullscreen().catch(() => {});
+                            }
+                          } catch {}
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="relative z-20 px-4 py-3.5 bg-gradient-to-b from-black/80 via-black/40 to-transparent flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="px-2 py-0.5 rounded-full bg-[#009ca6] text-white text-[10px] font-black uppercase">
+                1x · Pantalla Completa
+              </span>
+              <h3 className="text-sm sm:text-base font-black text-white truncate mt-0.5 drop-shadow">
+                {item.nombre}
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                stopCamera();
+                setIsFullCameraOpen(false);
+                setTempCapturedPhoto(null);
+                try {
+                  if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                  }
+                } catch {}
+              }}
+              className="px-3.5 py-2 rounded-xl bg-black/60 hover:bg-black/80 border border-white/20 text-xs font-black text-white cursor-pointer shrink-0 backdrop-blur-xs"
+            >
+              Cerrar
+            </button>
+          </div>
+
+          <div className="relative z-20 px-4 py-5 bg-gradient-to-t from-black/85 via-black/50 to-transparent">
+            <div className="max-w-md mx-auto w-full flex items-center justify-center gap-3">
+              {tempCapturedPhoto ? (
+                <div className="grid grid-cols-2 gap-3 w-full">
+                  <button
+                    type="button"
+                    onClick={() => setTempCapturedPhoto(null)}
+                    className="py-3.5 px-4 bg-white/15 hover:bg-white/25 border border-white/20 rounded-2xl text-xs sm:text-sm font-black text-white cursor-pointer backdrop-blur-xs"
+                  >
+                    Repetir Foto
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFotoUrl(tempCapturedPhoto);
+                      stopCamera();
+                      setIsFullCameraOpen(false);
+                      setTempCapturedPhoto(null);
+                      try {
+                        if (document.fullscreenElement && document.exitFullscreen) {
+                          document.exitFullscreen().catch(() => {});
+                        }
+                      } catch {}
+                    }}
+                    className="py-3.5 px-5 bg-[#009ca6] hover:bg-[#008992] rounded-2xl text-xs sm:text-sm font-black text-white cursor-pointer flex items-center justify-center gap-2 shadow-xl"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Guardar Foto</span>
+                  </button>
+                </div>
+              ) : (
+                cameraActive && (
+                  <div className="flex items-center gap-3 w-full">
+                    <label
+                      className="w-12 h-12 rounded-2xl bg-black/60 hover:bg-black/80 border border-white/25 text-white flex items-center justify-center cursor-pointer shrink-0 backdrop-blur-xs"
+                      title="Abrir cámara nativa o galería"
+                    >
+                      <Upload className="w-5 h-5" />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={async (e) => {
+                          await handleCapturePhoto(e);
+                          setIsFullCameraOpen(false);
+                          try {
+                            if (document.fullscreenElement && document.exitFullscreen) {
+                              document.exitFullscreen().catch(() => {});
+                            }
+                          } catch {}
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!videoRef.current) return;
+                        const canvas = document.createElement('canvas');
+                        canvas.width = videoRef.current.videoWidth || 1280;
+                        canvas.height = videoRef.current.videoHeight || 720;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) return;
+                        ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                        setTempCapturedPhoto(dataUrl);
+                        stopCamera();
+                      }}
+                      className="flex-1 py-4 bg-gradient-to-r from-[#009ca6] to-[#00b4bf] hover:brightness-110 rounded-2xl text-sm font-black text-white cursor-pointer flex items-center justify-center gap-2 shadow-2xl"
+                    >
+                      <Camera className="w-5 h-5" />
+                      <span>Capturar Foto (1x)</span>
+                    </button>
+                  </div>
+                )
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>
