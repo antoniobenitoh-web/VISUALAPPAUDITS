@@ -20,8 +20,45 @@ const STORES_KEY = 'brand_audit_stores_v6';
 const USERS_KEY = 'brand_audit_users_v4';
 const SYNC_QUEUE_KEY = 'brand_audit_sync_queue';
 const SHEETS_CONFIG_KEY = 'brand_audit_sheets_config';
+const AUDIT_CYCLE_KEY = 'brand_audit_cycle_version';
+const CURRENT_AUDIT_CYCLE_VERSION = '2026_X18_FULL_V1';
 
 export class DbService {
+  /**
+   * Garantiza el inicio limpio del nuevo ciclo de Auditoría Completa X18 desde cero:
+   * purga reportes antiguos de ciclos previos y borradores residuales una única vez.
+   */
+  static ensureAuditCycleReset() {
+    try {
+      if (localStorage.getItem(AUDIT_CYCLE_KEY) === CURRENT_AUDIT_CYCLE_VERSION) {
+        return;
+      }
+      localStorage.removeItem(HISTORY_KEY);
+      localStorage.removeItem(DRAFTS_KEY);
+      localStorage.removeItem(IMPLANTATION_DRAFTS_KEY);
+      localStorage.removeItem(IMPLANTATION_HISTORY_KEY);
+      localStorage.removeItem(STORES_KEY);
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (k.startsWith(LATEST_AUDIT_KEY_PREFIX) || k.startsWith('brand_audit_posm_draft_'))) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+      try {
+        sessionStorage.removeItem(DRAFTS_KEY);
+        sessionStorage.removeItem(IMPLANTATION_DRAFTS_KEY);
+        const sKeys: string[] = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i);
+          if (k && k.startsWith('brand_audit_posm_draft_')) sKeys.push(k);
+        }
+        sKeys.forEach((k) => sessionStorage.removeItem(k));
+      } catch {}
+      localStorage.setItem(AUDIT_CYCLE_KEY, CURRENT_AUDIT_CYCLE_VERSION);
+    } catch {}
+  }
   // Usuarios
   static getUsers(): UserProfile[] {
     const raw = localStorage.getItem(USERS_KEY);
@@ -69,6 +106,7 @@ export class DbService {
 
   // Tiendas
   static getStores(): StoreCenter[] {
+    this.ensureAuditCycleReset();
     const raw = localStorage.getItem(STORES_KEY);
     let stores = INITIAL_STORES;
     if (raw) {
@@ -86,19 +124,8 @@ export class DbService {
       localStorage.setItem(STORES_KEY, JSON.stringify(INITIAL_STORES));
     }
 
-    // Auto-sanitizar tiendas y fusionar estados de auditoría precargados oficiales
-    return stores.map(s => {
-      const sanitized = this.sanitizeStore(s);
-      const seed = SEED_AUDITS[s.tiendaId];
-      if (seed && sanitized.auditStatus === 'Pendiente') {
-        return {
-          ...sanitized,
-          auditStatus: seed.incidenciasCount > 0 ? 'Con Incidencias' : 'Auditada',
-          lastAuditDate: seed.fechaHora.slice(0, 10)
-        };
-      }
-      return sanitized;
-    });
+    // Auto-sanitizar tiendas (sin precargar auditorías antiguas de ciclos previos: todas empiezan de cero)
+    return stores.map(s => this.sanitizeStore(s));
   }
 
   static saveStores(stores: StoreCenter[]) {
@@ -228,8 +255,9 @@ export class DbService {
     localStorage.removeItem(`AUDIT_POSM_DRAFT_${tiendaId}`);
   }
 
-  // Historial y Reporte Vigente de auditorías
+  // Historial y Reporte Vigente de auditorías (solo auditorías completadas del ciclo actual X18)
   static getHistory(): AuditRecord[] {
+    this.ensureAuditCycleReset();
     let localHistory: AuditRecord[] = [];
     const raw = localStorage.getItem(HISTORY_KEY);
     if (raw) {
@@ -237,9 +265,7 @@ export class DbService {
         localHistory = JSON.parse(raw);
       } catch {}
     }
-    const localStoreIds = new Set(localHistory.map(r => r.tiendaId));
-    const seedRecords = Object.values(SEED_AUDITS).filter(r => !localStoreIds.has(r.tiendaId));
-    return [...localHistory, ...seedRecords];
+    return localHistory;
   }
 
   // Obtiene la última auditoría completa previa a la Nueva Implantación (para conservar IMEIs de material saliente y posiciones que se mantienen)
@@ -288,24 +314,14 @@ export class DbService {
     return false;
   }
 
-  // Obtiene el último reporte vigente completado de una tienda específica
+  // Obtiene el último reporte vigente completado de una tienda específica en el ciclo actual
   static getLatestAuditForStore(tiendaId: string): AuditRecord | null {
+    this.ensureAuditCycleReset();
     const history = this.getHistory();
-    // Buscar la última auditoría completa (que no sea un registro parcial antiguo POST_IMP de solo 11 posiciones)
     const latestFullFromHistory = history.find(
-      (r) =>
-        r.tiendaId === tiendaId &&
-        !r.auditId?.includes('_POST_IMP_') &&
-        !(r.positions || []).some(
-          (p) =>
-            (p.posicionNumero === 1 || p.posicionId?.endsWith('-P1')) &&
-            p.modeloOficial?.toLowerCase().includes('17 ultra black') &&
-            tiendaId !== 'MIESS00026' &&
-            tiendaId !== 'MIESD00182'
-        )
+      (r) => r.tiendaId === tiendaId && !r.auditId?.includes('_POST_IMP_')
     );
-    const seedRecord = SEED_AUDITS[tiendaId] || null;
-    const baseFullAudit = latestFullFromHistory || seedRecord;
+    const baseFullAudit = latestFullFromHistory || null;
 
     let directRecord: AuditRecord | null = null;
     const rawDirect = localStorage.getItem(`${LATEST_AUDIT_KEY_PREFIX}${tiendaId}`);

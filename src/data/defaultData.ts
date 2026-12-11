@@ -3,6 +3,7 @@ import {
   getImplantationPositionSpecsForStore,
   getImplantationTable3Cara2Specs,
   getImplantationWallSpecs,
+  getX18StoreCampaignConfig,
   hasWallInCampaign,
   isTable3CampaignStore
 } from './implantationCampaignData';
@@ -3422,8 +3423,10 @@ export const getPositionsForSpace = (
     { pos: 3,  device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 84.6, pinY: 53.5 }
   ];
 
-  // Si la tienda ya completó la Nueva Implantación y tiene WALL, actualizar P09 (Xiaomi Smart Band 11) y P11 (Xiaomi Smart Band 10 Pro)
-  if (isWall && hasStoreCompletedImplantation(storeOrId) && hasWallInCampaign(storeOrId)) {
+  const useX18Planogram = Boolean(getX18StoreCampaignConfig(storeOrId)?.active);
+
+  // Planograma oficial X18 para WALL (actualizado con Xiaomi Smart Band 11 en P09 y Xiaomi Smart Band 10 Pro en P11)
+  if (isWall && useX18Planogram && hasWallInCampaign(storeOrId)) {
     const wallSpecs = getImplantationWallSpecs();
     return wallSpecs.map((item, index) => ({
       id: `${tipoEspacioId}-${mesaId.replace(/\s+/g, '_')}-P${item.pos}`,
@@ -3445,7 +3448,7 @@ export const getPositionsForSpace = (
   }
 
   const isMesa1Space = mesaId.toUpperCase().includes('MESA 1');
-  if (isMesa1Space && hasStoreCompletedImplantation(storeOrId)) {
+  if (isMesa1Space && useX18Planogram) {
     const POST_IMP_M1_CARA1_ITEMS = getImplantationPositionSpecsForStore(storeOrId);
 
     const pCara1Post: PlanogramPosition[] = POST_IMP_M1_CARA1_ITEMS.map((item, index) => ({

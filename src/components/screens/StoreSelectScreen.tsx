@@ -492,19 +492,15 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
                 );
               })()}
 
-              {/* OPCIÓN A: CONTINUAR / ACTUALIZAR REPORTE VIGENTE O AUDITORÍA COMPLETA */}
+              {/* OPCIÓN A: AUDITORÍA COMPLETA DE TIENDA (SIEMPRE DISPONIBLE DESDE CERO) + ACCESO AL RESUMEN ANTERIOR SI EXISTE */}
               {(() => {
-                const hasExistingData = Boolean(
-                  DbService.getLatestAuditForStore(modalStore.tiendaId) ||
-                  (DbService.getDraft(modalStore.tiendaId)?.length || 0) > 0
-                );
-                const isPromotor = (currentUser?.rol || '').toLowerCase().includes('promotor');
-                const canResetAudit = !isPromotor;
+                const latestAudit = DbService.getLatestAuditForStore(modalStore.tiendaId);
+                const hasCompletedAudit = Boolean(latestAudit);
 
                 return (
                   <>
                     <button
-                      onClick={() => handleChooseWorkflow(modalStore, 'complete_audit')}
+                      onClick={() => handleChooseWorkflow(modalStore, 'clean_audit')}
                       className="w-full text-left bg-white hover:bg-teal-50/40 border-2 border-slate-200 hover:border-[#009ca6] rounded-2xl p-4 sm:p-5 transition-all shadow-xs hover:shadow-md group cursor-pointer flex items-center gap-4"
                     >
                       <div className="w-12 h-12 rounded-2xl bg-[#104a60]/10 group-hover:bg-[#009ca6] text-[#104a60] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
@@ -513,33 +509,27 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="text-base sm:text-lg font-black text-slate-900 group-hover:text-[#104a60]">
-                            {hasExistingData ? 'Continuar / Modificar reporte vigente' : 'Auditoría completa de tienda'}
+                            Auditoría completa de tienda
                           </h3>
                           <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-[#009ca6] group-hover:translate-x-0.5 transition shrink-0" />
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5 font-medium">
-                          {hasExistingData
-                            ? 'Carga los puestos auditados para modificar terminales o solventar incidencias sin empezar de cero.'
-                            : 'Audita y verifica todas las posiciones y dispositivos del planograma.'}
+                          Inicia una auditoría completa desde cero con los planogramas oficiales vigentes.
                         </p>
                       </div>
                     </button>
 
-                    {hasExistingData && canResetAudit && (
+                    {hasCompletedAudit && (
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm('¿Seguro que deseas iniciar una auditoría limpia desde cero? Esto reiniciará las posiciones previas de esta tienda.')) {
-                            handleChooseWorkflow(modalStore, 'clean_audit');
-                          }
-                        }}
-                        className="w-full text-left bg-white hover:bg-slate-100/80 border border-slate-200 rounded-xl px-4 py-2.5 transition flex items-center justify-between text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                        onClick={() => handleChooseWorkflow(modalStore, 'view_summary')}
+                        className="w-full text-left bg-sky-50/70 hover:bg-sky-100/80 border border-sky-200 rounded-xl px-4 py-3 transition flex items-center justify-between text-xs font-bold text-[#104a60] cursor-pointer"
                       >
                         <span className="flex items-center gap-2">
-                          <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
-                          <span>Iniciar nueva auditoría limpia (desde cero)</span>
+                          <RotateCcw className="w-3.5 h-3.5 text-[#009ca6]" />
+                          <span>Ver resumen de la auditoría anterior (o modificar)</span>
                         </span>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Reset</span>
+                        <ChevronRight className="w-4 h-4 text-[#009ca6] shrink-0" />
                       </button>
                     )}
                   </>
@@ -607,7 +597,7 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
                       </h3>
                       {!isCampaignActive && (
                         <p className="text-xs text-slate-500 mt-0.5 font-medium">
-                          No hay ninguna implantación nueva disponible para este planograma ({modalStore.tipoEspacioId}).
+                          No hay ninguna campaña de nueva implantación activa en este momento.
                         </p>
                       )}
                     </div>

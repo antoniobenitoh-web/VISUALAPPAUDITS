@@ -154,17 +154,39 @@ export const App: React.FC = () => {
   };
 
   const handleSelectStoreMode = (store: StoreCenter, mode: AuditWorkflowMode) => {
-    const isPromotor = (currentUser?.rol || '').toLowerCase().includes('promotor');
     if (mode === 'new_implantation') {
       loadImplantationStateForStore(store, false);
-    } else if (mode === 'clean_audit' && !isPromotor) {
+    } else if (mode === 'clean_audit') {
+      // Inicia una Auditoría Completa limpia desde cero sin borrar la auditoría anterior guardada hasta que esta se finalice
       setSelectedStore(store);
-      DbService.clearStoreAudit(store.tiendaId);
+      DbService.clearDraft(store.tiendaId);
+      DbService.clearAuditPosmDraft(store.tiendaId);
       setAuditStates({});
       setActiveAuditSpace('');
       setLastAuditPositionId(null);
       setAuditViewMode('visual');
       setCurrentStep('planogram_3d');
+    } else if (mode === 'view_summary') {
+      // Abre directamente el resumen de la última auditoría guardada, permitiendo entrar al planograma para modificar si se requiere
+      setSelectedStore(store);
+      DbService.clearDraft(store.tiendaId);
+      DbService.clearAuditPosmDraft(store.tiendaId);
+
+      const map: Record<string, PositionAuditState> = {};
+      const latestAudit = DbService.getLatestAuditForStore(store.tiendaId);
+      if (latestAudit && latestAudit.positions && latestAudit.positions.length > 0) {
+        latestAudit.positions.forEach(p => {
+          if (p.estadoPosicion !== 'Pendiente' || (p.modeloDetectado && p.modeloDetectado !== '-') || (p.imeiSerial && p.imeiSerial !== '-')) {
+            map[p.posicionId] = p;
+          }
+        });
+      }
+
+      setAuditStates(map);
+      setActiveAuditSpace('');
+      setLastAuditPositionId(null);
+      setAuditViewMode('visual');
+      setCurrentStep('audit_summary');
     } else {
       handleSelectStore(store);
     }

@@ -576,20 +576,12 @@ export const isTargetX18Mesa1Cara1Store = (storeOrId?: StoreCenter | string): bo
 };
 
 /**
- * Determina si una tienda tiene activa la campaña de Nueva Implantación ("Lanzamiento Xiaomi 18 Pro Max").
- * Se rige estrictamente por el Excel maestro (las 28 tiendas activas).
+ * Determina si una tienda tiene activa la campaña de Nueva Implantación.
+ * Actualmente deshabilitada para todas las tiendas: todos los nuevos planogramas X18
+ * se auditan directamente mediante "Auditoría completa de tienda" desde cero.
  */
-export const hasActiveImplantationCampaign = (store: StoreCenter): boolean => {
-  const cfg = getX18StoreCampaignConfig(store);
-  if (cfg !== undefined) {
-    return cfg.active;
-  }
-  const spaceType = (store.tipoEspacioId || '').trim().toLowerCase();
-  return (
-    spaceType.includes('table 1') ||
-    spaceType.includes('table 2') ||
-    spaceType.includes('table 3')
-  );
+export const hasActiveImplantationCampaign = (_store: StoreCenter): boolean => {
+  return false;
 };
 
 /**
@@ -695,17 +687,23 @@ export type ImplantationPlanogramImageKey =
   | 'mesa1Cara1T1X18NoClip'
   | 'mesa1Cara1X18Implantacion'
   | 'mesa1Cara1T2X18NoClipTt'
-  | 'mesa1Cara1T2X18NoClipNoTt';
+  | 'mesa1Cara1T2X18NoClipNoTt'
+  | 'mesa1Cara1T3X18WithClip';
 
 export const getImplantationPlanogramImageKeyForStore = (
   storeOrId?: StoreCenter | string
 ): ImplantationPlanogramImageKey => {
   const cfg = getX18StoreCampaignConfig(storeOrId);
   const isT1 = isTable1CampaignStore(storeOrId);
+  const isT3 = isTable3CampaignStore(storeOrId);
   const hasClip = cfg ? cfg.hasXiaomiClip : true;
 
   if (isT1) {
     return hasClip ? 'mesa1Cara1T1X18WithClip' : 'mesa1Cara1T1X18NoClip';
+  }
+
+  if (isT3) {
+    return 'mesa1Cara1T3X18WithClip';
   }
 
   if (hasClip) {
@@ -1056,7 +1054,7 @@ export const getImplantationPositionSpecsForStore = (
         color: p3Dummy ? 'Purple / Blue (Maqueta)' : 'Purple / Blue',
         dummy: p3Dummy,
         category: 'Smartphone',
-        pinX: 28.8,
+        pinX: 31.8,
         pinY: 52.5,
         isNewInstall: true,
         previousPosNum: 3,
@@ -1069,7 +1067,7 @@ export const getImplantationPositionSpecsForStore = (
         color: p4Dummy ? 'Purple / Blue (Maqueta)' : 'Purple / Blue',
         dummy: p4Dummy,
         category: 'Smartphone',
-        pinX: 34.2,
+        pinX: 37.5,
         pinY: 52.5,
         isNewInstall: true,
         previousPosNum: 4,
@@ -1082,7 +1080,7 @@ export const getImplantationPositionSpecsForStore = (
         color: 'Black / Sand Gold',
         dummy: false,
         category: 'Audio',
-        pinX: 43.5,
+        pinX: 46.2,
         pinY: 52.5,
         isNewInstall: true,
         previousPosNum: 6,
@@ -1095,7 +1093,7 @@ export const getImplantationPositionSpecsForStore = (
         color: 'Blue',
         dummy: false,
         category: 'Smartphone',
-        pinX: 54.5,
+        pinX: 54.4,
         pinY: 52.5,
         isNewInstall: false,
         previousPosNum: 7
@@ -1106,7 +1104,7 @@ export const getImplantationPositionSpecsForStore = (
         color: 'Black',
         dummy: false,
         category: 'Wearable',
-        pinX: 61.0,
+        pinX: 59.3,
         pinY: 52.5,
         isNewInstall: false,
         previousPosNum: 8
@@ -1117,7 +1115,7 @@ export const getImplantationPositionSpecsForStore = (
         color: 'Purple',
         dummy: false,
         category: 'Smartphone',
-        pinX: 75.5,
+        pinX: 75.0,
         pinY: 52.5,
         isNewInstall: false,
         previousPosNum: 9
@@ -1128,7 +1126,7 @@ export const getImplantationPositionSpecsForStore = (
         color: 'Black',
         dummy: false,
         category: 'Wearable',
-        pinX: 83.0,
+        pinX: 79.6,
         pinY: 52.5,
         isNewInstall: true,
         previousPosNum: 10,
@@ -1289,7 +1287,7 @@ export const getImplantationPositionSpecsForStore = (
         color: p1Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy',
         dummy: p1Dummy,
         category: 'Smartphone',
-        pinX: 19.5,
+        pinX: 15.8,
         pinY: 52.5,
         isNewInstall: true,
         previousPosNum: 1,
@@ -1302,7 +1300,7 @@ export const getImplantationPositionSpecsForStore = (
         color: p2Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy',
         dummy: p2Dummy,
         category: 'Smartphone',
-        pinX: 24.5,
+        pinX: 21.4,
         pinY: 52.5,
         isNewInstall: true,
         previousPosNum: 2,
@@ -1315,7 +1313,7 @@ export const getImplantationPositionSpecsForStore = (
         color: p3Dummy ? 'Purple / Blue (Maqueta)' : 'Purple / Blue',
         dummy: p3Dummy,
         category: 'Smartphone',
-        pinX: 38.2,
+        pinX: 31.8,
         pinY: 52.5,
         isNewInstall: true,
         previousPosNum: 3,
@@ -1328,7 +1326,7 @@ export const getImplantationPositionSpecsForStore = (
         color: p4Dummy ? 'Purple / Blue (Maqueta)' : 'Purple / Blue',
         dummy: p4Dummy,
         category: 'Smartphone',
-        pinX: 43.2,
+        pinX: 37.5,
         pinY: 52.5,
         isNewInstall: true,
         previousPosNum: 4,
@@ -1341,7 +1339,7 @@ export const getImplantationPositionSpecsForStore = (
         color: 'Blue',
         dummy: false,
         category: 'Smartphone',
-        pinX: 54.2,
+        pinX: 54.4,
         pinY: 52.5,
         isNewInstall: false,
         previousPosNum: 7
@@ -1363,7 +1361,7 @@ export const getImplantationPositionSpecsForStore = (
         color: 'Black',
         dummy: false,
         category: 'Wearable',
-        pinX: 64.2,
+        pinX: 63.8,
         pinY: 52.5,
         isNewInstall: true,
         previousPosNum: 9,
@@ -1387,7 +1385,7 @@ export const getImplantationPositionSpecsForStore = (
         color: 'Blue (Maqueta)',
         dummy: true,
         category: 'Smartphone',
-        pinX: 80.0,
+        pinX: 79.6,
         pinY: 52.5,
         isNewInstall: false,
         previousPosNum: 11
@@ -1398,7 +1396,7 @@ export const getImplantationPositionSpecsForStore = (
         color: 'Black',
         dummy: false,
         category: 'Wearable',
-        pinX: 85.2,
+        pinX: 84.4,
         pinY: 52.5,
         isNewInstall: true,
         previousPosNum: 12,

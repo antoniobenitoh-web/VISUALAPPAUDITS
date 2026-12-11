@@ -24,6 +24,7 @@ import mesa1Cara1T1X18WithClip from '../assets/tables/mesa1_cara1_t1_x18_with_cl
 import mesa1Cara1T1X18NoClip from '../assets/tables/mesa1_cara1_t1_x18_no_clip.jpg?inline';
 import mesa1Cara1T2X18NoClipTt from '../assets/tables/mesa1_cara1_t2_x18_no_clip_tt.jpg?inline';
 import mesa1Cara1T2X18NoClipNoTt from '../assets/tables/mesa1_cara1_t2_x18_no_clip_no_tt.jpg?inline';
+import mesa1Cara1T3X18WithClip from '../assets/tables/mesa1_cara1_t3_x18_with_clip.jpg?inline';
 
 export const PLANOGRAM_IMAGES = {
   table1Cara1,
@@ -33,6 +34,7 @@ export const PLANOGRAM_IMAGES = {
   mesa1Cara1T1X18NoClip,
   mesa1Cara1T2X18NoClipTt,
   mesa1Cara1T2X18NoClipNoTt,
+  mesa1Cara1T3X18WithClip,
   table2Mesa1Cara1: table2Mesa1Cara1Xiaomi18,
   table2Mesa1Cara1Xiaomi18,
   table2Mesa1Cara1NoWall,

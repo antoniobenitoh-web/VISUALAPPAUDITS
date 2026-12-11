@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { StoreCenter, PlanogramPosition, PositionAuditState, UserProfile, VisualElementAuditState } from '../../types';
 import { DbService } from '../../services/dbService';
 import { getPositionsForSpace } from '../../data/defaultData';
-import { getImplantationPlanogramImageKeyForStore } from '../../data/implantationCampaignData';
+import { getImplantationPlanogramImageKeyForStore, getX18StoreCampaignConfig } from '../../data/implantationCampaignData';
 import { PLANOGRAM_IMAGES } from '../../data/planogramImages';
 import { getStorePosmConfig, StorePosmItem } from '../../data/storePosmData';
 import { InteractiveColumnCanvas } from '../3d/InteractiveColumnCanvas';
@@ -299,9 +299,9 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
     );
   }, [isMiniWallActive, isColumnaStore, posmItems, store.tiendaId]);
 
-  const hasCompletedImplantation = useMemo(
-    () => DbService.hasCompletedImplantation(store.tiendaId),
-    [store.tiendaId, auditStates]
+  const useX18Planogram = useMemo(
+    () => Boolean(getX18StoreCampaignConfig(store)?.active),
+    [store]
   );
   const isMesa1Active = activeSpace.toUpperCase().includes('MESA 1');
 
@@ -311,7 +311,7 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
   } else if (isMiniWallActive) {
     bgImage = isMiniwallX17 ? PLANOGRAM_IMAGES.miniwallX17Img : PLANOGRAM_IMAGES.miniwallImg;
   } else if (isWallActive) {
-    bgImage = hasCompletedImplantation ? PLANOGRAM_IMAGES.wallX18Img : PLANOGRAM_IMAGES.wallImg;
+    bgImage = useX18Planogram ? PLANOGRAM_IMAGES.wallX18Img : PLANOGRAM_IMAGES.wallImg;
   } else if (isTableCrf) {
     bgImage = isCara2Active
       ? PLANOGRAM_IMAGES.tableCrfCara2
@@ -322,7 +322,7 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
       : (store.hasPad8Pro
           ? PLANOGRAM_IMAGES.table2Mesa2Pad8ProCara1
           : (hasWallOrMiniwall ? PLANOGRAM_IMAGES.table2Mesa2Cara1 : PLANOGRAM_IMAGES.table2Mesa2Cara1NoWall));
-  } else if (isMesa1Active && !isCara2Active && hasCompletedImplantation) {
+  } else if (isMesa1Active && !isCara2Active && useX18Planogram) {
     bgImage = PLANOGRAM_IMAGES[getImplantationPlanogramImageKeyForStore(store)];
   } else if (isTable2) {
     bgImage = isCara2Active
@@ -363,7 +363,7 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
       sum += p.length;
     });
     return sum > 0 ? sum : (store.totalPuestos || positions.length);
-  }, [availableSpaces, store, positions.length, hasCompletedImplantation]);
+  }, [availableSpaces, store, positions.length, useX18Planogram]);
   const getPosAuditState = (pos: PlanogramPosition | null): PositionAuditState | undefined => {
     if (!pos) return undefined;
     if (auditStates[pos.id]) return auditStates[pos.id];

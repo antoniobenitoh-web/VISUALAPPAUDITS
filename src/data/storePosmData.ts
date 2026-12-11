@@ -2,8 +2,8 @@
 // Extraído de la base de datos oficial Brand Spaces / Salesland
 import { VisualElementDefinition, StoreCenter } from '../types/index';
 
-export type PosmElementType = 'columna' | 'wall' | 'miniwall' | 'top_table';
-export type PosmMaterialType = 'Lona / Textil' | 'Duratrans / Filmina' | 'Faldón Vinilo' | 'Pantalla Digital';
+export type PosmElementType = 'columna' | 'wall' | 'miniwall' | 'top_table' | 'cubrecestas';
+export type PosmMaterialType = 'Lona / Textil' | 'Duratrans / Filmina' | 'Faldón Vinilo' | 'Pantalla Digital' | 'Cubrecestas';
 
 export interface StorePosmItem {
   id: string;
@@ -1805,9 +1805,21 @@ export const getStorePosmConfig = (storeId?: string): StorePosmConfig | undefine
   const raw = STORE_POSM_DATA[cleanId] || Object.values(STORE_POSM_DATA).find(s => s.tiendaId.toUpperCase() === cleanId);
   if (!raw) return undefined;
 
+  let elementos: StorePosmItem[] = raw.elementos.map((el) => {
+    const campUpper = (el.campanaOficial || '').toUpperCase();
+    const isX17Ultra = campUpper.includes('17 ULTRA') || campUpper.includes('17 SERIES');
+    if (isX17Ultra && (el.tipo === 'wall' || el.tipo === 'miniwall' || (el.tipo === 'columna' && el.caraNumero === 1) || (el.tipo === 'top_table' && el.caraNumero === 1))) {
+      return {
+        ...el,
+        campanaOficial: 'Xiaomi 18 Pro Series'
+      };
+    }
+    return el;
+  });
+
   // Si la tienda tiene columnas Y miniwall, marcar la cara de columna de menor área como MiniWall
   if (raw.hasColumnas && raw.hasMiniwall) {
-    const caras = raw.elementos.filter(e => e.tipo === 'columna');
+    const caras = elementos.filter(e => e.tipo === 'columna');
 
     // Parsea "845X1875" → área en mm² (devuelve 0 si no parseable)
     const parseArea = (medida: string): number => {
@@ -1823,17 +1835,34 @@ export const getStorePosmConfig = (storeId?: string): StorePosmConfig | undefine
         if (area > 0 && area < minArea) { minArea = area; minId = c.id; }
       });
 
-      // Devolver config con elementos actualizados (esMiniwall en la cara más pequeña)
-      return {
-        ...raw,
-        elementos: raw.elementos.map(e =>
-          e.id === minId ? { ...e, esMiniwall: true } : e
-        )
-      };
+      elementos = elementos.map(e =>
+        e.id === minId ? { ...e, esMiniwall: true } : e
+      );
     }
   }
 
-  return raw;
+  // Añadir Cubrecestas Xiaomi 18 Pro exclusivamente a las 12 tiendas seleccionadas de MediaMarkt
+  if (CUBRECESTAS_EXCLUSIVE_STORE_IDS.has(cleanId) && !elementos.some(e => e.tipo === 'cubrecestas')) {
+    elementos = [
+      ...elementos,
+      {
+        id: `${raw.tiendaId}-POSM-CUBRECESTAS-X18`,
+        tipo: 'cubrecestas',
+        material: 'Cubrecestas',
+        nombre: 'Cubrecestas · Xiaomi 18 Pro',
+        ubicacion: 'Línea de Cestas · 2.ª Posición',
+        caraNumero: 1,
+        medida: '2.ª Posición oficial',
+        campanaOficial: 'Xiaomi 18 Pro',
+        activo: true
+      }
+    ];
+  }
+
+  return {
+    ...raw,
+    elementos
+  };
 };
 
 /**

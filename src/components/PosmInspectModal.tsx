@@ -34,12 +34,6 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
   onSave,
   onClose
 }) => {
-  const [campanaCorrecta, setCampanaCorrecta] = useState<boolean | null>(
-    initialState?.fijacionYMedidaCorrecta ?? null
-  );
-  const [fijacionCorrecta, setFijacionCorrecta] = useState<boolean | null>(
-    initialState?.fijacionYMedidaCorrecta ?? null
-  );
   const [estadoVisual, setEstadoVisual] = useState<'Pendiente' | 'OK' | 'Incidencia'>(
     initialState?.estadoVisual || 'Pendiente'
   );
@@ -126,17 +120,20 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
     if (caraNum === 2 || ubic.includes('CARA B') || ubic.includes('CARA 2') || nom.includes('CARA 2') || nom.includes('CARA B')) {
       return './images/tables/table2_mesa1_cara2_no_wall.jpg';
     }
-    return './images/tables/table2_mesa1_cara1_no_wall.jpg';
+    return './images/tables/table1_cara1_xiaomi18_render.jpg';
   };
 
-  const isMinilona = item.nombre.includes('Minilona') || item.ubicacion.includes('Minilona') || item.campanaOficial.toUpperCase().includes('17 ULTRA');
+  const isCubrecestas = item.tipo === 'cubrecestas';
+  const isMinilona = item.nombre.includes('Minilona') || item.ubicacion.includes('Minilona') || item.campanaOficial.toUpperCase().includes('17 ULTRA') || item.campanaOficial.toUpperCase().includes('18 PRO');
 
-  // Imagen de referencia según tipo
-  const refImage = item.tipo === 'columna'
+  // Imagen de referencia según tipo (actualizada a campaña Xiaomi 18 Pro)
+  const refImage = isCubrecestas
+    ? './images/posm/cubrecestas_xiaomi18pro.jpg'
+    : item.tipo === 'columna'
     ? (item.esMiniwall
-        ? (item.campanaOficial.toUpperCase().includes('17 ULTRA') ? './images/posm/miniwall_x17_render.jpg' : './images/posm/miniwall_render.jpg')
+        ? (item.campanaOficial.toUpperCase().includes('17 ULTRA') || item.campanaOficial.toUpperCase().includes('18 PRO') ? './images/posm/miniwall_x17_render.jpg' : './images/posm/miniwall_render.jpg')
         : item.caraNumero === 1
-        ? './images/posm/cara1_xiaomi17ultra.jpg'
+        ? './images/posm/columna_cara1_x18_despues.jpg'
         : item.caraNumero === 2
         ? './images/posm/cara2_xiaomi17t.jpg'
         : item.caraNumero === 3
@@ -149,7 +146,7 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
         ? './images/posm/miniwall_x17_render.jpg'
         : './images/posm/miniwall_render.jpg')
     : item.tipo === 'wall'
-    ? './images/tables/wall.jpg'
+    ? './images/tables/wall_x18.jpg'
     : getTopTableRefImage(item);
 
   const handleCapturePhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -169,8 +166,6 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
   };
 
   const handleQuickMarkOk = () => {
-    setCampanaCorrecta(true);
-    setFijacionCorrecta(true);
     setEstadoVisual('OK');
     setMotivoIncidencia('');
   };
@@ -178,20 +173,26 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
   const handleQuickMarkIncident = () => {
     setEstadoVisual('Incidencia');
     if (!motivoIncidencia) {
-      setMotivoIncidencia('Medidas no coinciden');
+      setMotivoIncidencia(
+        isCubrecestas
+          ? 'Material instalado con desperfectos o deterioro estético visible'
+          : 'Material roto o dañado de origen'
+      );
     }
   };
 
   const handleSave = () => {
+    const finalEstado: 'Pendiente' | 'OK' | 'Incidencia' =
+      estadoVisual === 'Pendiente' && fotoUrl ? 'OK' : estadoVisual;
     const updatedState: VisualElementAuditState = {
       elementoId: item.id,
       nombreElemento: item.nombre,
       tipoMaterial: item.material,
       medidasOficiales: item.medida,
       fotoNuevaUrl: fotoUrl,
-      fijacionYMedidaCorrecta: fijacionCorrecta ?? (estadoVisual === 'OK'),
-      estadoVisual: estadoVisual === 'Pendiente' && (campanaCorrecta && fijacionCorrecta) ? 'OK' : estadoVisual,
-      motivoIncidencia: estadoVisual === 'Incidencia' ? motivoIncidencia : '',
+      fijacionYMedidaCorrecta: finalEstado === 'OK',
+      estadoVisual: finalEstado,
+      motivoIncidencia: finalEstado === 'Incidencia' ? motivoIncidencia : '',
       notas,
       auditadoPor: currentUserName,
       usuarioEmail: currentUserEmail,
@@ -273,153 +274,11 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
             </div>
           </div>
 
-          {/* Checklist de Verificación en Tienda */}
-          <div className="space-y-3">
-            <span className="text-xs font-black uppercase tracking-wider text-slate-600 block">
-              1. Verificación en Tienda
-            </span>
-
-            {/* Check Específico para MiniWall: Dispone o No de Lona / Minilona */}
-            {item.tipo === 'miniwall' && (
-              <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl flex items-center justify-between gap-3">
-                <div>
-                  <span className="text-xs font-extrabold text-amber-950 block">
-                    {isMinilona
-                      ? '¿El MiniWall dispone de minilona instalada?'
-                      : '¿El MiniWall dispone de lona instalada?'}
-                  </span>
-                  <span className="text-[11px] text-amber-800">
-                    {isMinilona
-                      ? 'En Diagonal Mar dispone de minilona oficial de Xiaomi 17 Ultra sobre el bastidor'
-                      : 'En la mayoría de tiendas sí la tienen, pero algunas unidades no disponen de ella'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (motivoIncidencia === 'Sin lona instalada') {
-                        setMotivoIncidencia('');
-                        setEstadoVisual('Pendiente');
-                      }
-                    }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      motivoIncidencia !== 'Sin lona instalada'
-                        ? 'bg-[#104a60] text-white shadow-xs'
-                        : 'bg-white text-slate-600 hover:bg-slate-100 border border-amber-300'
-                    }`}
-                  >
-                    Sí tiene
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCampanaCorrecta(false);
-                      setFijacionCorrecta(false);
-                      setEstadoVisual('Incidencia');
-                      setMotivoIncidencia('Sin lona instalada');
-                      setNotas(prev => prev ? `${prev} · Sin lona en tienda` : 'Sin lona instalada en este punto de venta');
-                    }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      motivoIncidencia === 'Sin lona instalada'
-                        ? 'bg-rose-600 text-white shadow-xs'
-                        : 'bg-white text-rose-700 hover:bg-rose-100 border border-amber-300'
-                    }`}
-                  >
-                    Sin lona
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Check Campaña */}
-            <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-extrabold text-slate-800 block">
-                  ¿La campaña expuesta coincide con la oficial?
-                </span>
-                <span className="text-[11px] text-slate-500">
-                  Debe mostrar: <strong>{item.campanaOficial}</strong>
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setCampanaCorrecta(true)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    campanaCorrecta === true
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  Sí
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCampanaCorrecta(false);
-                    setEstadoVisual('Incidencia');
-                    setMotivoIncidencia('Campaña desfasada');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    campanaCorrecta === false
-                      ? 'bg-rose-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  No
-                </button>
-              </div>
-            </div>
-
-            {/* Check Fijación / Medida */}
-            <div className="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-extrabold text-slate-800 block">
-                  ¿El material está tenso, bien encajado y sin arrugas/roturas?
-                </span>
-                <span className="text-[11px] text-slate-500">
-                  {item.material === 'Duratrans / Filmina'
-                    ? 'Filmina sin holguras bajo el metacrilato'
-                    : 'Perfilería perimetral tensada y zócalo limpio'}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setFijacionCorrecta(true)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    fijacionCorrecta === true
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  Sí
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFijacionCorrecta(false);
-                    setEstadoVisual('Incidencia');
-                    setMotivoIncidencia('Falta perfilería/sujeción');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                    fijacionCorrecta === false
-                      ? 'bg-rose-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  No
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Captura de Evidencia Fotográfica */}
+          {/* Captura de Foto de Confirmación */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black uppercase tracking-wider text-slate-600">
-                2. Evidencia Fotográfica
+                1. Foto de Confirmación
               </span>
               <span className="text-[10px] text-slate-400">Compresión automática &lt; 200KB</span>
             </div>
@@ -464,7 +323,7 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
           {/* Selector de Estado Final */}
           <div className="space-y-2.5">
             <span className="text-xs font-black uppercase tracking-wider text-slate-600 block">
-              3. Calificación de Visibilidad
+              2. Estado / Reportar Incidencia (Opcional)
             </span>
 
             <div className="grid grid-cols-2 gap-3">
@@ -507,12 +366,29 @@ export const PosmInspectModal: React.FC<PosmInspectModalProps> = ({
                     onChange={(e) => setMotivoIncidencia(e.target.value as VisualIncidentMotivo)}
                     className="w-full bg-white border border-rose-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500"
                   >
-                    <option value="Medidas no coinciden">Medidas no coinciden</option>
-                    <option value="Campaña desfasada">Campaña desfasada / No actualizada</option>
-                    <option value="Sin lona instalada">Sin lona instalada / No dispone</option>
-                    <option value="Material roto o dañado de origen">Material roto o dañado</option>
-                    <option value="Falta perfilería/sujeción">Falta perfilería / Mala sujeción</option>
-                    <option value="Otro">Otro motivo</option>
+                    {isCubrecestas ? (
+                      <>
+                        <option value="Instalado fuera de la 2.ª posición oficial asignada">Instalado fuera de la 2.ª posición oficial asignada</option>
+                        <option value="Material instalado con desperfectos o deterioro estético visible">Material instalado con desperfectos o deterioro estético visible</option>
+                        <option value="Material recibido en mal estado de origen (instalado provisionalmente)">Material recibido en mal estado de origen (instalado provisionalmente)</option>
+                        <option value="Estructura o soporte de la cesta en mal estado / desencajado">Estructura o soporte de la cesta en mal estado / desencajado</option>
+                        <option value="Medidas o formato no ajustan correctamente al mobiliario de tienda">Medidas o formato no ajustan correctamente al mobiliario de tienda</option>
+                        <option value="Material no recibido en el centro (pendiente de recepción logística)">Material no recibido en el centro (pendiente de recepción logística)</option>
+                        <option value="Material recibido con daños graves de origen (imposible su instalación)">Material recibido con daños graves de origen (imposible su instalación)</option>
+                        <option value="Instalación no autorizada por dirección / responsables del centro">Instalación no autorizada por dirección / responsables del centro</option>
+                        <option value="Extraviado o no localizado en almacén del punto de venta">Extraviado o no localizado en almacén del punto de venta</option>
+                        <option value="Otra incidencia en la colocación (detallar en observaciones)">Otra incidencia (detallar en observaciones)</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="Material roto o dañado de origen">Material roto o dañado</option>
+                        <option value="Campaña desfasada">Campaña desfasada / No actualizada</option>
+                        <option value="Sin lona instalada">Sin lona instalada / No dispone</option>
+                        <option value="Medidas no coinciden">Medidas no coinciden</option>
+                        <option value="Falta perfilería/sujeción">Falta perfilería / Mala sujeción</option>
+                        <option value="Otro">Otro motivo</option>
+                      </>
+                    )}
                   </select>
                 </div>
 
