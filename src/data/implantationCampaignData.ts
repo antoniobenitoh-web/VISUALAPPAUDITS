@@ -1650,6 +1650,7 @@ export const getImplantationPositionsForSpace = (
       id: `${store.tiendaId}-WALL-P${item.pos}`,
       tipoEspacioId: store.tipoEspacioId,
       mesaId: 'WALL',
+      cara: 'Mural Wall',
       posicionNumero: item.pos,
       categoria: item.category,
       modeloOficial: item.device,

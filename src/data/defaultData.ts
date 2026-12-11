@@ -3429,6 +3429,7 @@ export const getPositionsForSpace = (
       id: `${tipoEspacioId}-${mesaId.replace(/\s+/g, '_')}-P${item.pos}`,
       tipoEspacioId,
       mesaId,
+      cara: 'Mural Wall',
       posicionNumero: item.pos,
       categoria: item.category,
       modeloOficial: item.device,
