@@ -18,11 +18,14 @@ import {
   getAllSwapAssignmentsForStore,
   getImplantationPlanogramImageKeyForStore,
   getImplantationPositionsForMesa1Cara1,
+  getImplantationPositionsForSpace,
   getImplantationPositionSpecsForStore,
+  getImplantationSpacesForStore,
   getReturnDevicesForStore,
   getStoreModelMemorizedImei,
   getSwapAssignmentForPosition,
-  getVisualElementsForStore
+  getVisualElementsForStore,
+  hasWallInCampaign
 } from '../../data/implantationCampaignData';
 import { DbService } from '../../services/dbService';
 import { ImageCompressionService } from '../../services/imageCompressionService';
@@ -139,24 +142,28 @@ export const ImplantationOverviewScreen: React.FC<ImplantationOverviewScreenProp
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const [isSummaryModalOpen, setIsSummaryModalOpen] = useState<boolean>(initialOpenSummary);
 
-  // Limitado exclusivamente a MESA 1 · Cara 1 para el nuevo planograma de Nueva Implantación
+  // Espacios con intervención en "Nueva Implantación":
+  // - Siempre: MESA 1 · Cara 1
+  // - Tiendas 3 mesas (Table 3): también MESA 1 · Cara 2 (Xiaomi Smart Band 11)
+  // - Tiendas con WALL: también WALL (Xiaomi Smart Band 11 + Xiaomi Smart Band 10 Pro reubicada)
   const availableSpaces = useMemo(() => {
-    return ['MESA 1 · Cara 1'];
-  }, []);
+    return getImplantationSpacesForStore(store);
+  }, [store]);
 
-  const [activeSpace, setActiveSpaceState] = useState<string>('MESA 1 · Cara 1');
+  const [activeSpace, setActiveSpaceState] = useState<string>(() => {
+    if (initialActiveSpace && getImplantationSpacesForStore(store).includes(initialActiveSpace)) {
+      return initialActiveSpace;
+    }
+    return 'MESA 1 · Cara 1';
+  });
   const setActiveSpace = (space: string) => {
     setActiveSpaceState(space);
     if (onActiveSpaceChange) onActiveSpaceChange(space);
   };
 
-  // En Mesa 1 · Cara 1 durante la Nueva Implantación se aplican los 11 puestos oficiales de la campaña
-  const isMesa1 = true;
-  const isMesa1Cara1 = true;
-
   const positions = useMemo(() => {
-    return getImplantationPositionsForMesa1Cara1(store);
-  }, [store]);
+    return getImplantationPositionsForSpace(store, activeSpace);
+  }, [store, activeSpace]);
 
   // Todas las posiciones asignadas a la campaña de lanzamiento en esta tienda (P01 a P05 de Mesa 1 Cara 1)
   const allStoreSwapAssignments = useMemo(
@@ -406,8 +413,15 @@ export const ImplantationOverviewScreen: React.FC<ImplantationOverviewScreenProp
   const [selectedCara, setSelectedCara] = useState<'Cara 1' | 'Cara 2'>('Cara 1');
 
   useEffect(() => {
-    setSelectedCara('Cara 1');
-  }, [activeSpace]);
+    setSelectedCara(activeSpace.includes('Cara 2') ? 'Cara 2' : 'Cara 1');
+    const nextPositions = getImplantationPositionsForSpace(store, activeSpace);
+    const firstCampaign = nextPositions.find((p) => Boolean(getSwapAssignmentForPosition(p)));
+    if (firstCampaign) {
+      setSelectedPosState(firstCampaign);
+    } else if (nextPositions[0]) {
+      setSelectedPosState(nextPositions[0]);
+    }
+  }, [activeSpace, store]);
 
   const setSelectedPos = (pos: PlanogramPosition) => {
     setSelectedPosState(pos);
@@ -435,9 +449,14 @@ export const ImplantationOverviewScreen: React.FC<ImplantationOverviewScreenProp
     ? (selectedCara === 'Cara 2' ? cara2Positions : cara1Positions)
     : positions;
 
-  // Imagen oficial de referencia para Mesa 1 Cara 1 en la Nueva Implantación ("Lanzamiento Xiaomi 18 Pro Max")
-  const bgImage = PLANOGRAM_IMAGES[getImplantationPlanogramImageKeyForStore(store)];
-  const containerBgColor = '#c5c6c8';
+  // Imagen oficial de referencia según espacio activo en Nueva Implantación
+  const isWallSpaceActive = activeSpace.toUpperCase() === 'WALL';
+  const bgImage = isWallSpaceActive
+    ? PLANOGRAM_IMAGES.wallImg
+    : activeSpace.includes('Cara 2')
+    ? PLANOGRAM_IMAGES.table2Mesa1Cara2
+    : PLANOGRAM_IMAGES[getImplantationPlanogramImageKeyForStore(store)];
+  const containerBgColor = isWallSpaceActive ? '#9c9b99' : '#c5c6c8';
 
   // Métricas globales de avance de Nueva Implantación
   const completedSwapsCount = allStoreSwapAssignments.filter(
@@ -821,19 +840,41 @@ export const ImplantationOverviewScreen: React.FC<ImplantationOverviewScreenProp
           ===================================================================== */}
       {subModule === 'swap_devices' && (
         <>
-          {/* Barra exclusiva de MESA 1 · Cara 1 */}
+          {/* Barra de espacios con intervención en Nueva Implantación (Mesa 1 Cara 1 + Cara 2 en 3 mesas + WALL si dispone) */}
           <div className="px-3.5 sm:px-6 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 overflow-x-auto scrollbar-none">
             <div className="flex items-center gap-2">
-              <div className="px-3.5 py-1.5 rounded-xl text-xs font-black bg-[#104a60] text-white shadow-xs ring-2 ring-[#009ca6]/40 flex items-center gap-2 shrink-0">
-                <Layers className="w-3.5 h-3.5 text-[#00c4cc]" />
-                <span>MESA 1 · Cara 1</span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-rose-500 text-white">
-                  {totalSwapsCount} A Instalar
-                </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-black bg-teal-600 text-white hidden sm:inline">
-                  {Math.max(0, positions.length - totalSwapsCount)} Mantenidos
-                </span>
-              </div>
+              {availableSpaces.map((sp) => {
+                const spPositions = getImplantationPositionsForSpace(store, sp);
+                const spSwaps = spPositions.filter((p) => Boolean(getSwapAssignmentForPosition(p)));
+                const spDone = spSwaps.filter(
+                  (p) => swapStates[p.id] && swapStates[p.id].estadoSwap !== 'Pendiente'
+                ).length;
+                const isActive = activeSpace === sp;
+                return (
+                  <button
+                    key={sp}
+                    type="button"
+                    onClick={() => setActiveSpace(sp)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-2 shrink-0 transition cursor-pointer ${
+                      isActive
+                        ? 'bg-[#104a60] text-white shadow-xs ring-2 ring-[#009ca6]/40'
+                        : 'bg-white text-slate-700 border border-slate-200 hover:border-[#009ca6]'
+                    }`}
+                  >
+                    <Layers className={`w-3.5 h-3.5 ${isActive ? 'text-[#00c4cc]' : 'text-slate-400'}`} />
+                    <span>{sp}</span>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+                        spDone === spSwaps.length && spSwaps.length > 0
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-rose-500 text-white'
+                      }`}
+                    >
+                      {spDone}/{spSwaps.length} A Instalar
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -842,7 +883,7 @@ export const ImplantationOverviewScreen: React.FC<ImplantationOverviewScreenProp
             <div className="bg-[#104a60]/10 border-b border-[#009ca6]/20 px-4 py-2 flex flex-wrap items-center justify-around text-xs font-bold text-slate-700 gap-2">
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-full bg-rose-600 ring-2 ring-rose-400 animate-pulse" />
-                <span>Nuevo Dispositivo Pendiente de Instalar (P01-P05)</span>
+                <span>Dispositivo a Instalar / Reubicar Pendiente</span>
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="w-3 h-3 rounded-full bg-emerald-500" />
@@ -854,7 +895,7 @@ export const ImplantationOverviewScreen: React.FC<ImplantationOverviewScreenProp
               </span>
               <span className="flex items-center gap-1.5 text-slate-600">
                 <span className="w-3 h-3 rounded-full bg-slate-600 border border-white" />
-                <span>Mantenido de Auditoría Completa (P06-P11 · Posición reajustada)</span>
+                <span>Mantenido de Auditoría Completa</span>
               </span>
             </div>
           )}
@@ -1314,6 +1355,29 @@ export const ImplantationOverviewScreen: React.FC<ImplantationOverviewScreenProp
                                 </p>
                               </div>
                             </>
+                          ) : selectedPosAssignment.mesaId.toUpperCase() === 'WALL' &&
+                            (selectedPosAssignment.modeloEntrante || '')
+                              .toLowerCase()
+                              .includes('smart band 10 pro') ? (
+                            <div className="p-3 bg-emerald-50/90 border border-emerald-300 rounded-xl space-y-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <PackagePlus className="w-4 h-4 text-emerald-700 shrink-0" />
+                                  <span className="text-[10px] font-black uppercase text-emerald-800">
+                                    Reubicación desde Mesa 1 ➔ WALL
+                                  </span>
+                                </div>
+                                <span className="text-[9px] font-black px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-950">
+                                  Misma unidad
+                                </span>
+                              </div>
+                              <p className="text-xs sm:text-sm font-black text-slate-900">
+                                {selectedPosAssignment.modeloEntrante}
+                              </p>
+                              <p className="text-[11px] font-mono font-bold text-emerald-900">
+                                S.N. Mesa 1: {getStoreModelMemorizedImei(store, 'Xiaomi Smart Band 10 Pro', latestAudit) || 'Comprobar en tienda'}
+                              </p>
+                            </div>
                           ) : (
                             <div className="p-3 bg-teal-50/80 border border-teal-200 rounded-xl flex items-center justify-between">
                               <div className="flex items-center gap-2.5">

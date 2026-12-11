@@ -79,6 +79,11 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
     (assignment?.modeloSaliente || '').toLowerCase().includes('smart band 10 pro') &&
     (assignment?.modeloEntrante || '').toLowerCase().includes('watch 5');
 
+  // Detectar si estamos reubicando la Xiaomi Smart Band 10 Pro desde Mesa 1 hacia el WALL (P11)
+  const isWallBand10ProRelocation =
+    (assignment?.mesaId || '').toUpperCase() === 'WALL' &&
+    (assignment?.modeloEntrante || '').toLowerCase().includes('smart band 10 pro');
+
   // Buscar IMEI previo memorizado en la última auditoría previa de la tienda (o en SEED_AUDITS)
   const memorizedPreviousImei = React.useMemo(() => {
     try {
@@ -107,18 +112,23 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
     return '';
   }, [store, position, assignment]);
 
-  // Si el modelo entrante se reubica dentro de la misma mesa (Xiaomi Watch 5 en Table 1 desde el otro display P05), recuperar su IMEI
+  // Si el modelo entrante se reubica desde otro display (Xiaomi Watch 5 en Table 1 desde P05, o Xiaomi Smart Band 10 Pro en WALL desde Mesa 1), recuperar su IMEI
   const memorizedRelocatedInImei = React.useMemo(() => {
     try {
-      if ((assignment?.modeloEntrante || '').trim().toLowerCase() !== 'xiaomi watch 5') return '';
+      const targetEntrante = (assignment?.modeloEntrante || '').trim().toLowerCase();
+      if (targetEntrante !== 'xiaomi watch 5' && !isWallBand10ProRelocation) return '';
       const latest =
         DbService.getPreImplantationAuditForStore(store.tiendaId) ||
         DbService.getLatestAuditForStore(store.tiendaId);
-      return getStoreModelMemorizedImei(store, 'Xiaomi Watch 5', latest);
+      return getStoreModelMemorizedImei(
+        store,
+        isWallBand10ProRelocation ? 'Xiaomi Smart Band 10 Pro' : 'Xiaomi Watch 5',
+        latest
+      );
     } catch {
       return '';
     }
-  }, [store, assignment]);
+  }, [store, assignment, isWallBand10ProRelocation]);
 
   // Estado previo de retirada de la Smart Band 10 Pro (por si ya la verificó en "1. Material a Retirar")
   const existingSmartBandReturnState = React.useMemo(() => {
@@ -1076,6 +1086,8 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
                 <span className="text-[10px] font-black uppercase tracking-wider text-[#009ca6] block">
                   {isSmartBandToWatch5Swap
                     ? 'Paso 2 de 2 · Instalar el mismo Watch 5 sacado del otro display (P05)'
+                    : isWallBand10ProRelocation
+                    ? 'Reubicación desde Mesa 1 ➔ WALL (Misma unidad)'
                     : 'Nuevo dispositivo a instalar'}
                 </span>
                 <h3 className="text-base sm:text-lg font-black text-slate-900">
@@ -1086,16 +1098,23 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
                     Coloca en esta posición el mismo <strong>Xiaomi Watch 5</strong> retirado del otro display (Puesto 05).
                   </p>
                 )}
+                {isWallBand10ProRelocation && (
+                  <p className="text-[11px] font-bold text-teal-900 mt-0.5">
+                    Coloca en el WALL la misma <strong>Xiaomi Smart Band 10 Pro</strong> retirada de la Mesa 1 (no se devuelve).
+                  </p>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Si es el Xiaomi Watch 5 reubicado del P05, mostrar su IMEI memorizado para confirmar o editar */}
-          {isSmartBandToWatch5Swap && memorizedRelocatedInImei && tipoIn === 'LDU' && (
+          {/* Si es dispositivo reubicado (Watch 5 de P05 o Smart Band 10 Pro de Mesa 1 hacia WALL), mostrar su S/N memorizado */}
+          {(isSmartBandToWatch5Swap || isWallBand10ProRelocation) && memorizedRelocatedInImei && tipoIn === 'LDU' && (
             <div className="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div>
                 <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 block">
-                  IMEI / S.N. del Xiaomi Watch 5 del otro display (Puesto 05)
+                  {isWallBand10ProRelocation
+                    ? 'IMEI / S.N. de la Xiaomi Smart Band 10 Pro retirada de Mesa 1'
+                    : 'IMEI / S.N. del Xiaomi Watch 5 del otro display (Puesto 05)'}
                 </span>
                 <span className="font-mono text-xs sm:text-sm font-black text-emerald-950">
                   {memorizedRelocatedInImei}
@@ -1113,7 +1132,11 @@ export const SwapDeviceScreen: React.FC<SwapDeviceScreenProps> = ({
                 <Check className="w-3.5 h-3.5" />
                 <span>
                   {imeiIn.trim() === memorizedRelocatedInImei
-                    ? 'Mismo Watch 5 aplicado ✓'
+                    ? isWallBand10ProRelocation
+                      ? 'Misma Band 10 Pro aplicada ✓'
+                      : 'Mismo Watch 5 aplicado ✓'
+                    : isWallBand10ProRelocation
+                    ? 'Usar esta Band 10 Pro'
                     : 'Usar este Watch 5'}
                 </span>
               </button>

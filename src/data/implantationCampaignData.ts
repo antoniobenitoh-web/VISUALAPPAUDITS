@@ -610,6 +610,59 @@ export const isTable1CampaignStore = (storeOrId?: StoreCenter | string): boolean
 };
 
 /**
+ * Determina si una tienda es de formato Table 3 (3 mesas) en la campaña X18
+ * (Media Diagonal Mar-Barcelona y Media Girona)
+ */
+export const isTable3CampaignStore = (storeOrId?: StoreCenter | string): boolean => {
+  const cfg = getX18StoreCampaignConfig(storeOrId);
+  if (cfg && cfg.planogram) {
+    return cfg.planogram === 'Table 3';
+  }
+  if (typeof storeOrId === 'object' && storeOrId?.tipoEspacioId) {
+    return storeOrId.tipoEspacioId.trim().toLowerCase().includes('table 3');
+  }
+  if (typeof storeOrId === 'string') {
+    return storeOrId.trim().toLowerCase().includes('table 3');
+  }
+  return false;
+};
+
+/**
+ * Determina si una tienda tiene WALL en la campaña X18 (donde entran Xiaomi Smart Band 11
+ * y la Xiaomi Smart Band 10 Pro reubicada desde la mesa)
+ */
+export const hasWallInCampaign = (storeOrId?: StoreCenter | string): boolean => {
+  const cfg = getX18StoreCampaignConfig(storeOrId);
+  if (cfg) {
+    return cfg.posmWall === true;
+  }
+  if (typeof storeOrId === 'object' && storeOrId?.availableSpaces) {
+    return storeOrId.availableSpaces.some((s) => {
+      const u = s.toUpperCase().trim();
+      return u === 'WALL' || (u.includes('WALL') && !u.includes('MINIWALL'));
+    });
+  }
+  return false;
+};
+
+/**
+ * Devuelve los espacios con cambios de dispositivos en "Nueva Implantación" para una tienda:
+ * - Siempre: 'MESA 1 · Cara 1'
+ * - Tiendas 3 mesas (Table 3): añade 'MESA 1 · Cara 2' (Xiaomi Smart Band 11 sustituye a Xiaomi Band 10)
+ * - Tiendas con WALL: añade 'WALL' (Xiaomi Smart Band 11 + Xiaomi Smart Band 10 Pro reubicada de la mesa)
+ */
+export const getImplantationSpacesForStore = (store: StoreCenter): string[] => {
+  const spaces: string[] = ['MESA 1 · Cara 1'];
+  if (isTable3CampaignStore(store)) {
+    spaces.push('MESA 1 · Cara 2');
+  }
+  if (hasWallInCampaign(store)) {
+    spaces.push('WALL');
+  }
+  return spaces;
+};
+
+/**
  * Determina si una tienda es de formato 2 o 3 mesas (Table 2 / Table 3)
  */
 export const isTwoTableSpace = (storeOrSpace?: StoreCenter | string): boolean => {
@@ -968,9 +1021,128 @@ export const getImplantationPositionSpecsForStore = (
     }
   }
 
-  // Table 2 / Table 3
+  // Table 3 (3 mesas: Media Diagonal Mar y Media Girona) — Slide 07 (9 puestos en Mesa 1 Cara 1)
+  if (isTable3CampaignStore(storeOrId)) {
+    return [
+      {
+        pos: 1,
+        device: 'Xiaomi 18 Pro Max',
+        color: p1Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy',
+        dummy: p1Dummy,
+        category: 'Smartphone',
+        pinX: 15.8,
+        pinY: 52.5,
+        isNewInstall: true,
+        previousPosNum: 1,
+        modeloSaliente: 'Xiaomi 17 Ultra Green',
+        esDummySaliente: true
+      },
+      {
+        pos: 2,
+        device: 'Xiaomi 18 Pro Max',
+        color: p2Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy',
+        dummy: p2Dummy,
+        category: 'Smartphone',
+        pinX: 21.2,
+        pinY: 52.5,
+        isNewInstall: true,
+        previousPosNum: 2,
+        modeloSaliente: 'Xiaomi 17 Blue',
+        esDummySaliente: true
+      },
+      {
+        pos: 3,
+        device: 'Xiaomi 18 Pro',
+        color: p3Dummy ? 'Purple / Blue (Maqueta)' : 'Purple / Blue',
+        dummy: p3Dummy,
+        category: 'Smartphone',
+        pinX: 28.8,
+        pinY: 52.5,
+        isNewInstall: true,
+        previousPosNum: 3,
+        modeloSaliente: 'Xiaomi 17 Ultra Black',
+        esDummySaliente: false
+      },
+      {
+        pos: 4,
+        device: 'Xiaomi 18 Pro',
+        color: p4Dummy ? 'Purple / Blue (Maqueta)' : 'Purple / Blue',
+        dummy: p4Dummy,
+        category: 'Smartphone',
+        pinX: 34.2,
+        pinY: 52.5,
+        isNewInstall: true,
+        previousPosNum: 4,
+        modeloSaliente: 'Xiaomi 17 Black',
+        esDummySaliente: false
+      },
+      {
+        pos: 5,
+        device: 'Xiaomi Clip',
+        color: 'Black / Sand Gold',
+        dummy: false,
+        category: 'Audio',
+        pinX: 43.5,
+        pinY: 52.5,
+        isNewInstall: true,
+        previousPosNum: 6,
+        modeloSaliente: 'Xiaomi Buds 6',
+        esDummySaliente: true
+      },
+      {
+        pos: 6,
+        device: 'Xiaomi 17T Pro Blue',
+        color: 'Blue',
+        dummy: false,
+        category: 'Smartphone',
+        pinX: 54.5,
+        pinY: 52.5,
+        isNewInstall: false,
+        previousPosNum: 7
+      },
+      {
+        pos: 7,
+        device: 'Xiaomi Watch S5 46mm',
+        color: 'Black',
+        dummy: false,
+        category: 'Wearable',
+        pinX: 61.0,
+        pinY: 52.5,
+        isNewInstall: false,
+        previousPosNum: 8
+      },
+      {
+        pos: 8,
+        device: 'Xiaomi 17T Purple',
+        color: 'Purple',
+        dummy: false,
+        category: 'Smartphone',
+        pinX: 75.5,
+        pinY: 52.5,
+        isNewInstall: false,
+        previousPosNum: 9
+      },
+      {
+        pos: 9,
+        device: 'Xiaomi Watch S5 41mm',
+        color: 'Black',
+        dummy: false,
+        category: 'Wearable',
+        pinX: 83.0,
+        pinY: 52.5,
+        isNewInstall: true,
+        previousPosNum: 10,
+        modeloSaliente: 'Xiaomi Watch S4',
+        esDummySaliente: false
+      }
+    ];
+  }
+
+  // Table 2 (2 mesas) — Slides 05 y 06:
+  // En bloque 4 entra Xiaomi Watch S5 41mm (sustituye a Xiaomi Smart Band 10 Pro)
+  // En bloque 5 entra Xiaomi Smart Band 11 (sustituye a Xiaomi Band 11 Active)
   if (hasClip) {
-    // Table 2 / Table 3 CON Xiaomi Clip (11 posiciones)
+    // Table 2 CON Xiaomi Clip (11 posiciones)
     return [
       {
         pos: 1,
@@ -1061,14 +1233,16 @@ export const getImplantationPositionSpecsForStore = (
       },
       {
         pos: 8,
-        device: 'Xiaomi Smart Band 10 Pro',
+        device: 'Xiaomi Watch S5 41mm',
         color: 'Black',
         dummy: false,
         category: 'Wearable',
         pinX: 64.5,
         pinY: 52.5,
-        isNewInstall: false,
-        previousPosNum: 9
+        isNewInstall: true,
+        previousPosNum: 9,
+        modeloSaliente: 'Xiaomi Smart Band 10 Pro',
+        esDummySaliente: false
       },
       {
         pos: 9,
@@ -1094,14 +1268,16 @@ export const getImplantationPositionSpecsForStore = (
       },
       {
         pos: 11,
-        device: 'Xiaomi Smart Band 11 Active',
+        device: 'Xiaomi Smart Band 11',
         color: 'Black',
         dummy: false,
         category: 'Wearable',
         pinX: 85.2,
         pinY: 52.5,
-        isNewInstall: false,
-        previousPosNum: 12
+        isNewInstall: true,
+        previousPosNum: 12,
+        modeloSaliente: 'Xiaomi Smart Band 11 Active',
+        esDummySaliente: false
       }
     ];
   } else {
@@ -1183,14 +1359,16 @@ export const getImplantationPositionSpecsForStore = (
       },
       {
         pos: 7,
-        device: 'Xiaomi Smart Band 10 Pro',
+        device: 'Xiaomi Watch S5 41mm',
         color: 'Black',
         dummy: false,
         category: 'Wearable',
         pinX: 64.2,
         pinY: 52.5,
-        isNewInstall: false,
-        previousPosNum: 9
+        isNewInstall: true,
+        previousPosNum: 9,
+        modeloSaliente: 'Xiaomi Smart Band 10 Pro',
+        esDummySaliente: false
       },
       {
         pos: 8,
@@ -1216,18 +1394,233 @@ export const getImplantationPositionSpecsForStore = (
       },
       {
         pos: 10,
-        device: 'Xiaomi Smart Band 11 Active',
+        device: 'Xiaomi Smart Band 11',
         color: 'Black',
         dummy: false,
         category: 'Wearable',
         pinX: 85.2,
         pinY: 52.5,
-        isNewInstall: false,
-        previousPosNum: 12
+        isNewInstall: true,
+        previousPosNum: 12,
+        modeloSaliente: 'Xiaomi Smart Band 11 Active',
+        esDummySaliente: false
       }
     ];
   }
 };
+
+/**
+ * Posiciones de MESA 1 · Cara 2 para tiendas de 3 mesas (Table 3: Media Diagonal Mar y Media Girona)
+ * según Slide 07: entra nueva Xiaomi Smart Band 11 sustituyendo a Xiaomi Smart Band 10.
+ */
+export const getImplantationTable3Cara2Specs = (): ImplantationPositionSpec[] => [
+  {
+    pos: 10,
+    device: 'Xiaomi 17 Ultra',
+    color: 'Black',
+    dummy: false,
+    category: 'Smartphone',
+    pinX: 16.0,
+    pinY: 53.5,
+    isNewInstall: false
+  },
+  {
+    pos: 11,
+    device: 'Xiaomi Watch S5 45mm',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 23.0,
+    pinY: 53.5,
+    isNewInstall: false
+  },
+  {
+    pos: 12,
+    device: 'Xiaomi 17',
+    color: 'Black',
+    dummy: false,
+    category: 'Smartphone',
+    pinX: 35.5,
+    pinY: 53.5,
+    isNewInstall: false
+  },
+  {
+    pos: 13,
+    device: 'Xiaomi Smart Band 10 Pro',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 42.5,
+    pinY: 53.5,
+    isNewInstall: false
+  },
+  {
+    pos: 14,
+    device: 'Xiaomi 17T Pro Purple',
+    color: 'Purple',
+    dummy: false,
+    category: 'Smartphone',
+    pinX: 56.0,
+    pinY: 53.5,
+    isNewInstall: false
+  },
+  {
+    pos: 15,
+    device: 'Xiaomi Smart Band 11',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 63.0,
+    pinY: 53.5,
+    isNewInstall: true,
+    modeloSaliente: 'Xiaomi Smart Band 10',
+    esDummySaliente: false
+  },
+  {
+    pos: 16,
+    device: 'Xiaomi 17T Blue',
+    color: 'Blue',
+    dummy: false,
+    category: 'Smartphone',
+    pinX: 77.0,
+    pinY: 53.5,
+    isNewInstall: false
+  },
+  {
+    pos: 17,
+    device: 'Xiaomi Smart Band 11 Active',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 84.0,
+    pinY: 53.5,
+    isNewInstall: false
+  }
+];
+
+/**
+ * Posiciones del WALL para las tiendas que disponen de Wall según Slide 08:
+ * - P09: entra nueva Xiaomi Smart Band 11 (sustituye a Xiaomi Band 9 Active)
+ * - P11: se reubica la Xiaomi Smart Band 10 Pro retirada de Mesa 1 (sustituye a Xiaomi Band 9 Active)
+ */
+export const getImplantationWallSpecs = (): ImplantationPositionSpec[] => [
+  {
+    pos: 1,
+    device: 'Redmi Note 17 Pro Max 5G Green',
+    color: 'Green',
+    dummy: false,
+    category: 'Smartphone',
+    pinX: 7.6,
+    pinY: 76.5,
+    isNewInstall: false
+  },
+  {
+    pos: 2,
+    device: 'Redmi Watch 6 Active Black',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 12.6,
+    pinY: 76.5,
+    isNewInstall: false
+  },
+  {
+    pos: 3,
+    device: 'Redmi Watch 6 Lite Silver',
+    color: 'Silver',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 17.2,
+    pinY: 76.5,
+    isNewInstall: false
+  },
+  {
+    pos: 4,
+    device: 'Redmi Note 17 Pro 5G Blue',
+    color: 'Blue',
+    dummy: false,
+    category: 'Smartphone',
+    pinX: 25.1,
+    pinY: 76.5,
+    isNewInstall: false
+  },
+  {
+    pos: 5,
+    device: 'Redmi Watch 5 Active',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 29.8,
+    pinY: 76.5,
+    isNewInstall: false
+  },
+  {
+    pos: 6,
+    device: 'Redmi Watch 5 Lite',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 34.5,
+    pinY: 76.5,
+    isNewInstall: false
+  },
+  {
+    pos: 7,
+    device: 'Redmi Pad 2',
+    color: 'Gray',
+    dummy: false,
+    category: 'Tablet',
+    pinX: 49.5,
+    pinY: 76.5,
+    isNewInstall: false
+  },
+  {
+    pos: 8,
+    device: 'Xiaomi Smart Band 11 Active',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 68.5,
+    pinY: 76.5,
+    isNewInstall: false
+  },
+  {
+    pos: 9,
+    device: 'Xiaomi Smart Band 11',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 73.2,
+    pinY: 76.5,
+    isNewInstall: true,
+    previousPosNum: 9,
+    modeloSaliente: 'Xiaomi Smart Band 9 Active',
+    esDummySaliente: false
+  },
+  {
+    pos: 10,
+    device: 'Xiaomi Smart Band 11 Active',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 85.5,
+    pinY: 76.5,
+    isNewInstall: false
+  },
+  {
+    pos: 11,
+    device: 'Xiaomi Smart Band 10 Pro',
+    color: 'Black',
+    dummy: false,
+    category: 'Wearable',
+    pinX: 90.5,
+    pinY: 76.5,
+    isNewInstall: true,
+    previousPosNum: 11,
+    modeloSaliente: 'Xiaomi Smart Band 9 Active',
+    esDummySaliente: false
+  }
+];
 
 export const getImplantationPositionsForMesa1Cara1 = (store: StoreCenter): PlanogramPosition[] => {
   const specs = getImplantationPositionSpecsForStore(store);
@@ -1245,6 +1638,45 @@ export const getImplantationPositionsForMesa1Cara1 = (store: StoreCenter): Plano
     pinX: item.pinX,
     pinY: item.pinY
   }));
+};
+
+export const getImplantationPositionsForSpace = (
+  store: StoreCenter,
+  spaceName: string
+): PlanogramPosition[] => {
+  const upper = (spaceName || '').toUpperCase();
+  if (upper === 'WALL') {
+    return getImplantationWallSpecs().map((item) => ({
+      id: `${store.tiendaId}-WALL-P${item.pos}`,
+      tipoEspacioId: store.tipoEspacioId,
+      mesaId: 'WALL',
+      posicionNumero: item.pos,
+      categoria: item.category,
+      modeloOficial: item.device,
+      colorOficial: item.color,
+      esDummy: item.dummy,
+      requiereImei: !item.dummy,
+      pinX: item.pinX,
+      pinY: item.pinY
+    }));
+  }
+  if (upper.includes('CARA 2') && isTable3CampaignStore(store)) {
+    return getImplantationTable3Cara2Specs().map((item) => ({
+      id: `${store.tiendaId}-M1-C2-P${item.pos}`,
+      tipoEspacioId: store.tipoEspacioId,
+      mesaId: 'MESA 1',
+      cara: 'Cara 2',
+      posicionNumero: item.pos,
+      categoria: item.category,
+      modeloOficial: item.device,
+      colorOficial: item.color,
+      esDummy: item.dummy,
+      requiereImei: !item.dummy,
+      pinX: item.pinX,
+      pinY: item.pinY
+    }));
+  }
+  return getImplantationPositionsForMesa1Cara1(store);
 };
 
 export interface DeviceReturnPlanItem {
@@ -1449,18 +1881,114 @@ export const getStoreModelMemorizedImei = (
 };
 
 /**
- * Obtiene los dispositivos a retirar según si la tienda es Table 1 o Table 2/3,
- * enlazando los IMEIs memorizados y si era Maqueta o LDU desde la última auditoría completa previa.
+ * Obtiene los dispositivos a retirar según el formato de tienda (Table 1, Table 2, Table 3)
+ * y si dispone de WALL (donde la Xiaomi Smart Band 10 Pro de la mesa NO se devuelve, sino que se reubica al Wall
+ * y se retiran las Xiaomi Smart Band 9 Active del Wall).
  */
 export const getReturnDevicesForStore = (
   store: StoreCenter,
   latestAudit?: AuditRecord | null
 ): DeviceReturnState[] => {
   const isT1 = isTable1CampaignStore(store);
-  const baseList = isT1 ? RETURN_DEVICES_TABLE1_M1C1 : RETURN_DEVICES_TABLE2_M1C1;
-  const seedAudit = SEED_AUDITS[store.tiendaId];
+  const isT3 = isTable3CampaignStore(store);
+  const hasWall = hasWallInCampaign(store);
 
-  // Posiciones correspondientes a Mesa 1 del último reporte de auditoría completa previa (con respaldo de SEED_AUDITS)
+  const baseList: DeviceReturnPlanItem[] = [];
+
+  if (isT1) {
+    // Table 1: se retiran P01..P04 y P06 (Buds 6). Watch 5 se reubica al bloque central.
+    // Smart Band 10 Pro solo se retira para devolución si NO hay Wall (si hay Wall, se reubica al Wall P11).
+    RETURN_DEVICES_TABLE1_M1C1.forEach((item) => {
+      if (hasWall && item.modeloSaliente.toLowerCase().includes('smart band 10 pro')) {
+        return;
+      }
+      baseList.push(item);
+    });
+  } else if (isT3) {
+    // Table 3 (Media Diagonal Mar y Media Girona):
+    // Mesa 1 Cara 1: P01..P06 + Xiaomi Watch S4 (sustituido por Xiaomi Watch S5 41mm)
+    // Mesa 1 Cara 2: Xiaomi Smart Band 10 (sustituida por Xiaomi Smart Band 11)
+    baseList.push(...RETURN_DEVICES_TABLE2_M1C1);
+    baseList.push({
+      id: 'RET-T3-M1C1-WATCHS4',
+      posicionAnterior: 10,
+      mesaId: 'MESA 1',
+      cara: 'Cara 1',
+      modeloSaliente: 'Xiaomi Watch S4',
+      esDummy: false,
+      categoria: 'Wearable',
+      motivoRetirada: 'Fin de campaña (Sustituido por Xiaomi Watch S5 41mm)',
+      sustituidoPor: 'Xiaomi Watch S5 41mm (P09)'
+    });
+    baseList.push({
+      id: 'RET-T3-M1C2-BAND10',
+      posicionAnterior: 15,
+      mesaId: 'MESA 1 · Cara 2',
+      cara: 'Cara 2',
+      modeloSaliente: 'Xiaomi Smart Band 10',
+      esDummy: false,
+      categoria: 'Wearable',
+      motivoRetirada: 'Fin de campaña en Mesa 1 Cara 2 (Sustituida por Xiaomi Smart Band 11)',
+      sustituidoPor: 'Xiaomi Smart Band 11 (Mesa 1 Cara 2 · P15)'
+    });
+  } else {
+    // Table 2: P01..P06 + Xiaomi Smart Band 11 Active (sustituida por Xiaomi Smart Band 11).
+    // Smart Band 10 Pro (sustituida por Xiaomi Watch S5 41mm) solo se devuelve si NO hay Wall; si hay Wall se reubica al Wall P11.
+    baseList.push(...RETURN_DEVICES_TABLE2_M1C1);
+    if (!hasWall) {
+      baseList.push({
+        id: 'RET-T2-M1C1-P9',
+        posicionAnterior: 9,
+        mesaId: 'MESA 1',
+        cara: 'Cara 1',
+        modeloSaliente: 'Xiaomi Smart Band 10 Pro',
+        esDummy: false,
+        categoria: 'Wearable',
+        motivoRetirada: 'Fin de campaña (Sustituida por Xiaomi Watch S5 41mm)',
+        sustituidoPor: 'Xiaomi Watch S5 41mm'
+      });
+    }
+    baseList.push({
+      id: 'RET-T2-M1C1-P12',
+      posicionAnterior: 12,
+      mesaId: 'MESA 1',
+      cara: 'Cara 1',
+      modeloSaliente: 'Xiaomi Smart Band 11 Active',
+      esDummy: false,
+      categoria: 'Wearable',
+      motivoRetirada: 'Fin de campaña (Sustituida por Xiaomi Smart Band 11)',
+      sustituidoPor: 'Xiaomi Smart Band 11'
+    });
+  }
+
+  // En tiendas con WALL: se retiran las Xiaomi Smart Band 9 Active (P09 y P11) para colocar
+  // la nueva Xiaomi Smart Band 11 (P09) y la Xiaomi Smart Band 10 Pro reubicada de la mesa (P11)
+  if (hasWall) {
+    baseList.push({
+      id: 'RET-WALL-P9',
+      posicionAnterior: 9,
+      mesaId: 'WALL',
+      cara: 'Wall',
+      modeloSaliente: 'Xiaomi Smart Band 9 Active',
+      esDummy: false,
+      categoria: 'Wearable',
+      motivoRetirada: 'Fin de campaña en WALL (Sustituida por Xiaomi Smart Band 11)',
+      sustituidoPor: 'Xiaomi Smart Band 11 (WALL · P09)'
+    });
+    baseList.push({
+      id: 'RET-WALL-P11',
+      posicionAnterior: 11,
+      mesaId: 'WALL',
+      cara: 'Wall',
+      modeloSaliente: 'Xiaomi Smart Band 9 Active',
+      esDummy: false,
+      categoria: 'Wearable',
+      motivoRetirada: 'Fin de campaña en WALL (Sustituida por Xiaomi Smart Band 10 Pro reubicada de Mesa 1)',
+      sustituidoPor: 'Xiaomi Smart Band 10 Pro (Reubicada de Mesa 1 · WALL P11)'
+    });
+  }
+
+  const seedAudit = SEED_AUDITS[store.tiendaId];
   const combinedSourcePositions = [
     ...(latestAudit?.positions || []),
     ...(seedAudit?.positions || [])
@@ -1478,31 +2006,43 @@ export const getReturnDevicesForStore = (
     return !m.includes('CARA 2') && !id.includes('CARA_2');
   });
 
+  const wallPositions = combinedSourcePositions.filter((p) => {
+    const m = (p.mesaId || '').toUpperCase();
+    const id = (p.posicionId || '').toUpperCase();
+    return (m.includes('WALL') && !m.includes('MINIWALL')) || (id.includes('WALL') && !id.includes('MINIWALL'));
+  });
+
   return baseList.map((item) => {
     const targetModel = item.modeloSaliente.trim().toLowerCase();
+    const isWallItem = item.mesaId.toUpperCase() === 'WALL';
+    const isCara2Item = item.cara === 'Cara 2' || item.mesaId.toUpperCase().includes('CARA 2');
+    const searchPool = isWallItem
+      ? wallPositions
+      : isCara2Item
+      ? mesa1Positions
+      : mesa1Cara1Positions;
 
-    // 1. Coincidencia simultánea por modelo y número de posición en Mesa 1 Cara 1
-    let prevPos = mesa1Cara1Positions.find(
+    // 1. Coincidencia simultánea por modelo y número de posición
+    let prevPos = searchPool.find(
       (p) =>
         (p.modeloOficial || '').trim().toLowerCase() === targetModel &&
         (p.posicionNumero === item.posicionAnterior ||
           p.posicionId?.toUpperCase().endsWith(`-P${item.posicionAnterior}`))
     );
 
-    // 2. Coincidencia exacta de nombre de modelo en Mesa 1 Cara 1 o en Mesa 1
+    // 2. Coincidencia por modelo (o coincidencia flexible para Band 9 Active / Band 10)
     if (!prevPos) {
       prevPos =
-        mesa1Cara1Positions.find(
-          (p) => (p.modeloOficial || '').trim().toLowerCase() === targetModel
-        ) ||
-        mesa1Positions.find(
-          (p) => (p.modeloOficial || '').trim().toLowerCase() === targetModel
-        );
+        searchPool.find((p) => (p.modeloOficial || '').trim().toLowerCase() === targetModel) ||
+        searchPool.find((p) => (p.modeloOficial || '').trim().toLowerCase().includes(targetModel.replace('smart ', ''))) ||
+        (!isWallItem
+          ? mesa1Positions.find((p) => (p.modeloOficial || '').trim().toLowerCase() === targetModel)
+          : undefined);
     }
 
-    // 3. Fallback por número de posición anterior en Mesa 1 Cara 1
+    // 3. Fallback por número de posición anterior en el mismo espacio
     if (!prevPos) {
-      prevPos = mesa1Cara1Positions.find(
+      prevPos = searchPool.find(
         (p) =>
           p.posicionNumero === item.posicionAnterior ||
           p.posicionId?.toUpperCase().endsWith(`-P${item.posicionAnterior}`)
@@ -1516,7 +2056,6 @@ export const getReturnDevicesForStore = (
       !rawImei.toLowerCase().includes('maqueta') &&
       !rawImei.toLowerCase().includes('exento');
 
-    // Recordar si era Maqueta o LDU según el reporte de auditoría completa más reciente
     let rememberedDummy = item.esDummy;
     if (prevPos) {
       if (rawImei.toLowerCase().includes('maqueta') || prevPos.esMaqueta === true) {
@@ -1607,13 +2146,62 @@ export const findKeptDeviceStateFromAudit = (
 export const getSwapAssignmentForPosition = (
   pos: PlanogramPosition
 ): SwapCampaignAssignment | null => {
+  const upperMesa = (pos.mesaId || '').toUpperCase();
+  const isWall = upperMesa === 'WALL' || (upperMesa.includes('WALL') && !upperMesa.includes('MINIWALL'));
+  const isMesa1Cara2 =
+    upperMesa.includes('MESA 1') && (pos.mesaId.includes('Cara 2') || pos.cara === 'Cara 2');
   const isMesa1Cara1 =
-    pos.mesaId.toUpperCase().includes('MESA 1') &&
-    (pos.mesaId.includes('Cara 1') || pos.cara === 'Cara 1');
-
-  if (!isMesa1Cara1) return null;
+    upperMesa.includes('MESA 1') && (pos.mesaId.includes('Cara 1') || pos.cara === 'Cara 1');
 
   const modelLower = (pos.modeloOficial || '').trim().toLowerCase();
+
+  // 1. WALL (Slide 08): P09 Xiaomi Smart Band 11 (nueva) y P11 Xiaomi Smart Band 10 Pro (reubicada de Mesa 1)
+  if (isWall) {
+    if (pos.posicionNumero === 9 && modelLower === 'xiaomi smart band 11') {
+      return {
+        posicionId: pos.id,
+        mesaId: 'WALL',
+        posicionNumero: 9,
+        categoria: 'Wearable',
+        modeloSaliente: 'Xiaomi Smart Band 9 Active',
+        esDummySaliente: false,
+        modeloEntrante: 'Xiaomi Smart Band 11',
+        esDummyEntrante: false
+      };
+    }
+    if (pos.posicionNumero === 11 && modelLower === 'xiaomi smart band 10 pro') {
+      return {
+        posicionId: pos.id,
+        mesaId: 'WALL',
+        posicionNumero: 11,
+        categoria: 'Wearable',
+        modeloSaliente: 'Xiaomi Smart Band 9 Active',
+        esDummySaliente: false,
+        modeloEntrante: 'Xiaomi Smart Band 10 Pro',
+        esDummyEntrante: false
+      };
+    }
+    return null;
+  }
+
+  // 2. MESA 1 · Cara 2 (Table 3 · Slide 07): Xiaomi Smart Band 11 sustituye a Xiaomi Smart Band 10
+  if (isMesa1Cara2) {
+    if (modelLower === 'xiaomi smart band 11') {
+      return {
+        posicionId: pos.id,
+        mesaId: 'MESA 1 · Cara 2',
+        posicionNumero: pos.posicionNumero,
+        categoria: 'Wearable',
+        modeloSaliente: 'Xiaomi Smart Band 10',
+        esDummySaliente: false,
+        modeloEntrante: 'Xiaomi Smart Band 11',
+        esDummyEntrante: false
+      };
+    }
+    return null;
+  }
+
+  if (!isMesa1Cara1) return null;
 
   if (pos.posicionNumero === 1 && modelLower.includes('18 pro max')) {
     return {
@@ -1675,7 +2263,7 @@ export const getSwapAssignmentForPosition = (
       esDummyEntrante: false
     };
   }
-  // En Table 1: el Xiaomi Watch 5 se instala/reubica en el bloque central (P08 con Clip, P07 sin Clip) sustituyendo a la Smart Band 10 Pro
+  // En Table 1: Xiaomi Watch 5 reubicado desde P05 sustituyendo a Xiaomi Smart Band 10 Pro
   if (modelLower === 'xiaomi watch 5') {
     return {
       posicionId: pos.id,
@@ -1688,22 +2276,54 @@ export const getSwapAssignmentForPosition = (
       esDummyEntrante: false
     };
   }
+  // En Table 2 y Table 3: entra nuevo Xiaomi Watch S5 41mm
+  // (En Table 2 sustituye a Xiaomi Smart Band 10 Pro; en Table 3 sustituye a Xiaomi Watch S4)
+  if (modelLower === 'xiaomi watch s5 41mm') {
+    const isT3Pos = pos.tipoEspacioId?.toLowerCase().includes('table 3') || pos.posicionNumero === 9;
+    return {
+      posicionId: pos.id,
+      mesaId: pos.mesaId,
+      posicionNumero: pos.posicionNumero,
+      categoria: 'Wearable',
+      modeloSaliente: isT3Pos ? 'Xiaomi Watch S4' : 'Xiaomi Smart Band 10 Pro',
+      esDummySaliente: false,
+      modeloEntrante: 'Xiaomi Watch S5 41mm',
+      esDummyEntrante: false
+    };
+  }
+  // En Table 2: entra nueva Xiaomi Smart Band 11 sustituyendo a Xiaomi Smart Band 11 Active
+  if (modelLower === 'xiaomi smart band 11') {
+    return {
+      posicionId: pos.id,
+      mesaId: pos.mesaId,
+      posicionNumero: pos.posicionNumero,
+      categoria: 'Wearable',
+      modeloSaliente: 'Xiaomi Smart Band 11 Active',
+      esDummySaliente: false,
+      modeloEntrante: 'Xiaomi Smart Band 11',
+      esDummyEntrante: false
+    };
+  }
 
   // El resto de dispositivos se mantienen igual respecto a la Auditoría Completa
   return null;
 };
 
 /**
- * Obtiene todas las posiciones asignadas al Swap de la campaña activa en una tienda.
+ * Obtiene todas las posiciones asignadas al Swap de la campaña activa en una tienda
+ * (Mesa 1 Cara 1 + Mesa 1 Cara 2 en Table 3 + WALL en tiendas con Wall).
  */
 export const getAllSwapAssignmentsForStore = (store: StoreCenter): SwapCampaignAssignment[] => {
-  const positions = getImplantationPositionsForMesa1Cara1(store);
+  const spaces = getImplantationSpacesForStore(store);
   const list: SwapCampaignAssignment[] = [];
-  positions.forEach((pos) => {
-    const assignment = getSwapAssignmentForPosition(pos);
-    if (assignment) {
-      list.push(assignment);
-    }
+  spaces.forEach((space) => {
+    const positions = getImplantationPositionsForSpace(store, space);
+    positions.forEach((pos) => {
+      const assignment = getSwapAssignmentForPosition(pos);
+      if (assignment) {
+        list.push(assignment);
+      }
+    });
   });
   return list;
 };
@@ -1724,7 +2344,13 @@ export const buildFullAuditRecordFromImplantation = (
 ): AuditRecord => {
   const m1c1Positions = getImplantationPositionsForMesa1Cara1(store);
   const newMesa1Cara1AuditPositions: PositionAuditState[] = m1c1Positions.map((pos) => {
-    const swap = consolidatedSwaps.find((s) => s.posicionNumero === pos.posicionNumero);
+    const swap = consolidatedSwaps.find(
+      (s) =>
+        s.posicionId === pos.id ||
+        (s.posicionNumero === pos.posicionNumero &&
+          (s.mesaId || '').toUpperCase().includes('MESA 1') &&
+          !(s.mesaId || '').toUpperCase().includes('CARA 2'))
+    );
     const officialPosId = `${store.tipoEspacioId}-MESA_1_·_Cara_1-P${pos.posicionNumero}`;
 
     if (swap) {
@@ -1779,40 +2405,169 @@ export const buildFullAuditRecordFromImplantation = (
     };
   });
 
-  // Posiciones de Mesa 1 Cara 2 de la auditoría completa previa: reajustar su número de posición correlativo después de Cara 1
-  const startCara2Pos = m1c1Positions.length + 1; // 12 si Cara 1 tiene 11 puestos, 11 si Cara 1 tiene 10 puestos
+  // Posiciones de Mesa 1 Cara 2:
+  // - En Table 3 (3 mesas): aplicar el planograma actualizado (con Xiaomi Smart Band 11 instalada en P15)
+  // - En Table 1 / Table 2: conservar sus dispositivos e IMEIs reajustando su número de posición correlativo después de Cara 1
+  const startCara2Pos = m1c1Positions.length + 1;
   const basePositions = baseAudit?.positions || [];
-  const baseMesa1Cara2 = basePositions
-    .filter((p) => {
+  let updatedMesa1Cara2Positions: PositionAuditState[] = [];
+
+  if (isTable3CampaignStore(store)) {
+    const t3c2Positions = getImplantationPositionsForSpace(store, 'MESA 1 · Cara 2');
+    updatedMesa1Cara2Positions = t3c2Positions.map((pos) => {
+      const swap = consolidatedSwaps.find(
+        (s) =>
+          s.posicionId === pos.id ||
+          (s.posicionNumero === pos.posicionNumero && (s.mesaId || '').toUpperCase().includes('CARA 2'))
+      );
+      const officialPosId = `${store.tipoEspacioId}-MESA_1_·_Cara_2-P${pos.posicionNumero}`;
+      if (swap) {
+        const isDummy = Boolean(swap.esDummyNuevo);
+        const cleanImei = isDummy
+          ? '-'
+          : swap.imeiNuevo && swap.imeiNuevo !== 'DUMMY'
+          ? swap.imeiNuevo
+          : '-';
+        return {
+          posicionId: officialPosId,
+          mesaId: 'MESA 1 · Cara 2',
+          posicionNumero: pos.posicionNumero,
+          modeloOficial: pos.modeloOficial,
+          modeloDetectado: pos.modeloOficial,
+          imeiSerial: cleanImei,
+          estadoPosicion: swap.estadoSwap === 'Incidencia' ? ('Incidencia' as const) : ('OK' as const),
+          tipoIncidencia: swap.motivoIncidencia ? ('Otro' as const) : undefined,
+          esMaqueta: isDummy,
+          comentarios: swap.motivoIncidencia
+            ? `Incidencia en Nueva Implantación: ${swap.motivoIncidencia}`
+            : 'Actualizado desde Nueva Implantación (Mesa 1 Cara 2)',
+          fotoEvidenciaUrl: swap.fotoInUrl,
+          auditadoPor: currentUser.nombre,
+          fechaHora
+        };
+      }
+      const kept = findKeptDeviceStateFromAudit(pos, baseAudit);
+      const isDummy = pos.esDummy;
+      const preservedImei = isDummy
+        ? '-'
+        : kept?.imeiSerial && kept.imeiSerial !== '-' && kept.imeiSerial !== 'DUMMY'
+        ? kept.imeiSerial
+        : 'Verificado en Auditoría Completa';
+      return {
+        posicionId: officialPosId,
+        mesaId: 'MESA 1 · Cara 2',
+        posicionNumero: pos.posicionNumero,
+        modeloOficial: pos.modeloOficial,
+        modeloDetectado: pos.modeloOficial,
+        imeiSerial: preservedImei,
+        estadoPosicion: kept?.estadoPosicion === 'Incidencia' ? ('Incidencia' as const) : ('OK' as const),
+        tipoIncidencia: kept?.tipoIncidencia,
+        esMaqueta: isDummy,
+        comentarios: kept?.comentarios || 'Mantenido de Auditoría Completa',
+        fotoEvidenciaUrl: kept?.fotoEvidenciaUrl,
+        auditadoPor: kept?.auditadoPor || currentUser.nombre,
+        fechaHora: kept?.fechaHora || fechaHora
+      };
+    });
+  } else {
+    const baseMesa1Cara2 = basePositions
+      .filter((p) => {
+        const m = (p.mesaId || '').toUpperCase();
+        const id = (p.posicionId || '').toUpperCase();
+        const isMesa1 = m.includes('MESA 1') || m.includes('TABLE 1') || id.includes('MESA_1');
+        const isCara2 = m.includes('CARA 2') || id.includes('CARA_2');
+        return isMesa1 && isCara2;
+      })
+      .sort((a, b) => a.posicionNumero - b.posicionNumero);
+
+    updatedMesa1Cara2Positions = baseMesa1Cara2.map((p, idx) => {
+      const newPosNum = startCara2Pos + idx;
+      return {
+        ...p,
+        posicionId: `${store.tipoEspacioId}-MESA_1_·_Cara_2-P${newPosNum}`,
+        mesaId: 'MESA 1 · Cara 2',
+        posicionNumero: newPosNum
+      };
+    });
+  }
+
+  // WALL: si la tienda tiene Wall, actualizar P09 (Xiaomi Smart Band 11) y P11 (Xiaomi Smart Band 10 Pro reubicada)
+  const hasWall = hasWallInCampaign(store);
+  let updatedWallPositions: PositionAuditState[] = [];
+  if (hasWall) {
+    const wallPlanPositions = getImplantationPositionsForSpace(store, 'WALL');
+    const baseWallPositions = basePositions.filter((p) => {
       const m = (p.mesaId || '').toUpperCase();
       const id = (p.posicionId || '').toUpperCase();
-      const isMesa1 = m.includes('MESA 1') || m.includes('TABLE 1') || id.includes('MESA_1');
-      const isCara2 = m.includes('CARA 2') || id.includes('CARA_2');
-      return isMesa1 && isCara2;
-    })
-    .sort((a, b) => a.posicionNumero - b.posicionNumero);
+      return (m.includes('WALL') && !m.includes('MINIWALL')) || (id.includes('WALL') && !id.includes('MINIWALL'));
+    });
 
-  const updatedMesa1Cara2Positions: PositionAuditState[] = baseMesa1Cara2.map((p, idx) => {
-    const newPosNum = startCara2Pos + idx;
-    return {
-      ...p,
-      posicionId: `${store.tipoEspacioId}-MESA_1_·_Cara_2-P${newPosNum}`,
-      mesaId: 'MESA 1 · Cara 2',
-      posicionNumero: newPosNum
-    };
-  });
+    updatedWallPositions = wallPlanPositions.map((pos) => {
+      const swap = consolidatedSwaps.find(
+        (s) =>
+          s.posicionId === pos.id ||
+          (s.posicionNumero === pos.posicionNumero && (s.mesaId || '').toUpperCase() === 'WALL')
+      );
+      const officialPosId = `${store.tipoEspacioId}-WALL-P${pos.posicionNumero}`;
+      if (swap) {
+        const isDummy = Boolean(swap.esDummyNuevo);
+        const cleanImei = isDummy
+          ? '-'
+          : swap.imeiNuevo && swap.imeiNuevo !== 'DUMMY'
+          ? swap.imeiNuevo
+          : '-';
+        return {
+          posicionId: officialPosId,
+          mesaId: 'WALL',
+          posicionNumero: pos.posicionNumero,
+          modeloOficial: pos.modeloOficial,
+          modeloDetectado: pos.modeloOficial,
+          imeiSerial: cleanImei,
+          estadoPosicion: swap.estadoSwap === 'Incidencia' ? ('Incidencia' as const) : ('OK' as const),
+          tipoIncidencia: swap.motivoIncidencia ? ('Otro' as const) : undefined,
+          esMaqueta: isDummy,
+          comentarios: swap.motivoIncidencia
+            ? `Incidencia en Nueva Implantación (WALL): ${swap.motivoIncidencia}`
+            : 'Actualizado desde Nueva Implantación (WALL)',
+          fotoEvidenciaUrl: swap.fotoInUrl,
+          auditadoPor: currentUser.nombre,
+          fechaHora
+        };
+      }
+      const prevWall = baseWallPositions.find(
+        (p) => p.posicionNumero === pos.posicionNumero || p.posicionId?.toUpperCase().endsWith(`-P${pos.posicionNumero}`)
+      );
+      return {
+        posicionId: officialPosId,
+        mesaId: 'WALL',
+        posicionNumero: pos.posicionNumero,
+        modeloOficial: pos.modeloOficial,
+        modeloDetectado: pos.modeloOficial,
+        imeiSerial: prevWall?.imeiSerial || 'Verificado en Auditoría Completa',
+        estadoPosicion: prevWall?.estadoPosicion === 'Incidencia' ? ('Incidencia' as const) : ('OK' as const),
+        tipoIncidencia: prevWall?.tipoIncidencia,
+        esMaqueta: Boolean(pos.esDummy),
+        comentarios: prevWall?.comentarios || 'Mantenido de Auditoría Completa',
+        fotoEvidenciaUrl: prevWall?.fotoEvidenciaUrl,
+        auditadoPor: prevWall?.auditadoPor || currentUser.nombre,
+        fechaHora: prevWall?.fechaHora || fechaHora
+      };
+    });
+  }
 
-  // Resto de espacios (Mesa 2, Mesa 3, Wall, MiniWall, Lineal Smartwatch) se conservan intactos
+  // Resto de espacios (Mesa 2, Mesa 3, MiniWall, Lineal Smartwatch, y Wall si no se actualizó) se conservan intactos
   const otherSpacesPositions = basePositions.filter((p) => {
     const m = (p.mesaId || '').toUpperCase();
     const id = (p.posicionId || '').toUpperCase();
     const isMesa1 = m.includes('MESA 1') || m.includes('TABLE 1') || id.includes('MESA_1');
-    return !isMesa1;
+    const isWall = (m.includes('WALL') && !m.includes('MINIWALL')) || (id.includes('WALL') && !id.includes('MINIWALL'));
+    return !isMesa1 && !(hasWall && isWall);
   });
 
   const allMergedPositions: PositionAuditState[] = [
     ...newMesa1Cara1AuditPositions,
     ...updatedMesa1Cara2Positions,
+    ...updatedWallPositions,
     ...otherSpacesPositions
   ];
 

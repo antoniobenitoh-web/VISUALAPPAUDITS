@@ -1,5 +1,11 @@
 import { RetailerInfo, UserProfile, StoreCenter, SpaceType, PlanogramPosition, ProductCategory } from '../types';
-import { getImplantationPositionSpecsForStore } from './implantationCampaignData';
+import {
+  getImplantationPositionSpecsForStore,
+  getImplantationTable3Cara2Specs,
+  getImplantationWallSpecs,
+  hasWallInCampaign,
+  isTable3CampaignStore
+} from './implantationCampaignData';
 
 export const SPREADSHEET_ID = '1s9hGfmS7tqvD3hP-QktLyDsTo_fRn7q8r0IMc1Dy-uo';
 
@@ -3416,6 +3422,27 @@ export const getPositionsForSpace = (
     { pos: 3,  device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 84.6, pinY: 53.5 }
   ];
 
+  // Si la tienda ya completó la Nueva Implantación y tiene WALL, actualizar P09 (Xiaomi Smart Band 11) y P11 (Xiaomi Smart Band 10 Pro)
+  if (isWall && hasStoreCompletedImplantation(storeOrId) && hasWallInCampaign(storeOrId)) {
+    const wallSpecs = getImplantationWallSpecs();
+    return wallSpecs.map((item, index) => ({
+      id: `${tipoEspacioId}-${mesaId.replace(/\s+/g, '_')}-P${item.pos}`,
+      tipoEspacioId,
+      mesaId,
+      posicionNumero: item.pos,
+      categoria: item.category,
+      modeloOficial: item.device,
+      colorOficial: item.color,
+      esDummy: item.dummy,
+      requiereImei: !item.dummy,
+      pinX: item.pinX,
+      pinY: item.pinY,
+      x: (index - wallSpecs.length / 2) * 0.35,
+      y: 0.78,
+      z: 0
+    }));
+  }
+
   const isMesa1Space = mesaId.toUpperCase().includes('MESA 1');
   if (isMesa1Space && hasStoreCompletedImplantation(storeOrId)) {
     const POST_IMP_M1_CARA1_ITEMS = getImplantationPositionSpecsForStore(storeOrId);
@@ -3438,35 +3465,58 @@ export const getPositionsForSpace = (
       z: -0.35
     }));
 
-    const isTable2Format = tipoEspacioId.includes('Table 2') || tipoEspacioId.includes('Table 3');
-    const c2RawItems = isTable2Format
-      ? TABLE2_MESA1_CARA2_ITEMS
-      : (items.length >= 22 ? items.slice(12, 22) : items.slice(Math.floor(items.length / 2)));
-
-    const startCara2Pos = pCara1Post.length + 1;
-    const pCara2Post: PlanogramPosition[] = c2RawItems.map((item, index) => {
-      const adjustedPos = startCara2Pos + index;
-      const coord = isTable2Format
-        ? TABLE2_MESA1_CARA2_ITEMS[index]
-        : TABLE1_CARA2_PINS[index];
-      return {
-        id: `${tipoEspacioId}-${mesaId.replace(/\s+/g, '_')}-P${adjustedPos}`,
+    const isT3 = isTable3CampaignStore(storeOrId);
+    let pCara2Post: PlanogramPosition[] = [];
+    if (isT3) {
+      const t3c2 = getImplantationTable3Cara2Specs();
+      pCara2Post = t3c2.map((item, index) => ({
+        id: `${tipoEspacioId}-${mesaId.replace(/\s+/g, '_')}-P${item.pos}`,
         tipoEspacioId,
         mesaId,
         cara: 'Cara 2',
-        posicionNumero: adjustedPos,
-        categoria: item.category as ProductCategory,
+        posicionNumero: item.pos,
+        categoria: item.category,
         modeloOficial: item.device,
-        colorOficial: 'Estándar Oficial',
+        colorOficial: item.color,
         esDummy: item.dummy,
         requiereImei: !item.dummy,
-        pinX: coord?.pinX,
-        pinY: coord?.pinY,
-        x: (index - c2RawItems.length / 2) * 0.35,
+        pinX: item.pinX,
+        pinY: item.pinY,
+        x: (index - t3c2.length / 2) * 0.35,
         y: 0.78,
         z: 0.35
-      };
-    });
+      }));
+    } else {
+      const isTable2Format = tipoEspacioId.includes('Table 2');
+      const c2RawItems = isTable2Format
+        ? TABLE2_MESA1_CARA2_ITEMS
+        : (items.length >= 22 ? items.slice(12, 22) : items.slice(Math.floor(items.length / 2)));
+
+      const startCara2Pos = pCara1Post.length + 1;
+      pCara2Post = c2RawItems.map((item, index) => {
+        const adjustedPos = startCara2Pos + index;
+        const coord = isTable2Format
+          ? TABLE2_MESA1_CARA2_ITEMS[index]
+          : TABLE1_CARA2_PINS[index];
+        return {
+          id: `${tipoEspacioId}-${mesaId.replace(/\s+/g, '_')}-P${adjustedPos}`,
+          tipoEspacioId,
+          mesaId,
+          cara: 'Cara 2',
+          posicionNumero: adjustedPos,
+          categoria: item.category as ProductCategory,
+          modeloOficial: item.device,
+          colorOficial: 'Estándar Oficial',
+          esDummy: item.dummy,
+          requiereImei: !item.dummy,
+          pinX: coord?.pinX,
+          pinY: coord?.pinY,
+          x: (index - c2RawItems.length / 2) * 0.35,
+          y: 0.78,
+          z: 0.35
+        };
+      });
+    }
 
     const isC2Only = mesaId.includes('Cara 2') || mesaId.includes('Cara B');
     const isC1Only = mesaId.includes('Cara 1') || mesaId.includes('Cara A');
