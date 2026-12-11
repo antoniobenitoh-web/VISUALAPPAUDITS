@@ -452,7 +452,7 @@ export const ImplantationOverviewScreen: React.FC<ImplantationOverviewScreenProp
   // Imagen oficial de referencia según espacio activo en Nueva Implantación
   const isWallSpaceActive = activeSpace.toUpperCase() === 'WALL';
   const bgImage = isWallSpaceActive
-    ? PLANOGRAM_IMAGES.wallImg
+    ? PLANOGRAM_IMAGES.wallX18Img
     : activeSpace.includes('Cara 2')
     ? PLANOGRAM_IMAGES.table2Mesa1Cara2
     : PLANOGRAM_IMAGES[getImplantationPlanogramImageKeyForStore(store)];

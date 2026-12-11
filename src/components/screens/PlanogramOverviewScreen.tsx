@@ -311,7 +311,7 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
   } else if (isMiniWallActive) {
     bgImage = isMiniwallX17 ? PLANOGRAM_IMAGES.miniwallX17Img : PLANOGRAM_IMAGES.miniwallImg;
   } else if (isWallActive) {
-    bgImage = PLANOGRAM_IMAGES.wallImg;
+    bgImage = hasCompletedImplantation ? PLANOGRAM_IMAGES.wallX18Img : PLANOGRAM_IMAGES.wallImg;
   } else if (isTableCrf) {
     bgImage = isCara2Active
       ? PLANOGRAM_IMAGES.tableCrfCara2
