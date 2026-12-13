@@ -25,6 +25,13 @@ import mesa1Cara1T1X18NoClip from '../assets/tables/mesa1_cara1_t1_x18_no_clip.j
 import mesa1Cara1T2X18NoClipTt from '../assets/tables/mesa1_cara1_t2_x18_no_clip_tt.jpg?inline';
 import mesa1Cara1T2X18NoClipNoTt from '../assets/tables/mesa1_cara1_t2_x18_no_clip_no_tt.jpg?inline';
 import mesa1Cara1T3X18WithClip from '../assets/tables/mesa1_cara1_t3_x18_with_clip.jpg?inline';
+import lleidaM1C1 from '../assets/tables/lleida_m1_c1.jpg?inline';
+import lleidaM1C2 from '../assets/tables/lleida_m1_c2.jpg?inline';
+import lleidaM2C1 from '../assets/tables/lleida_m2_c1.jpg?inline';
+import lleidaM2C2 from '../assets/tables/lleida_m2_c2.jpg?inline';
+import pratM1C1 from '../assets/tables/prat_m1_c1.jpg?inline';
+import pratM1C2 from '../assets/tables/prat_m1_c2.jpg?inline';
+import pratM2C1 from '../assets/tables/prat_m2_c1.jpg?inline';
 
 export const PLANOGRAM_IMAGES = {
   table1Cara1,
@@ -35,6 +42,13 @@ export const PLANOGRAM_IMAGES = {
   mesa1Cara1T2X18NoClipTt,
   mesa1Cara1T2X18NoClipNoTt,
   mesa1Cara1T3X18WithClip,
+  lleidaM1C1,
+  lleidaM1C2,
+  lleidaM2C1,
+  lleidaM2C2,
+  pratM1C1,
+  pratM1C2,
+  pratM2C1,
   table2Mesa1Cara1: table2Mesa1Cara1Xiaomi18,
   table2Mesa1Cara1Xiaomi18,
   table2Mesa1Cara1NoWall,

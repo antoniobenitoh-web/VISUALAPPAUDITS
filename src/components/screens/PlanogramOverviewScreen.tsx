@@ -305,6 +305,10 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
   );
   const isMesa1Active = activeSpace.toUpperCase().includes('MESA 1');
 
+  const storeIdUpper = (store.tiendaId || '').trim().toUpperCase();
+  const isLleidaStore = storeIdUpper === 'MIESD00187';
+  const isPratStore = storeIdUpper === 'MIESD00175';
+
   let bgImage = PLANOGRAM_IMAGES.table1Cara1;
   if (isLinealActive) {
     bgImage = PLANOGRAM_IMAGES.linealSmartwatchImg;
@@ -316,6 +320,14 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
     bgImage = isCara2Active
       ? PLANOGRAM_IMAGES.tableCrfCara2
       : PLANOGRAM_IMAGES.tableCrfCara1;
+  } else if (isMesa2Active && isLleidaStore) {
+    bgImage = isCara2Active ? PLANOGRAM_IMAGES.lleidaM2C2 : PLANOGRAM_IMAGES.lleidaM2C1;
+  } else if (isMesa2Active && isPratStore) {
+    bgImage = isCara2Active ? PLANOGRAM_IMAGES.lleidaM2C2 : PLANOGRAM_IMAGES.pratM2C1;
+  } else if (isMesa1Active && isCara2Active && isLleidaStore) {
+    bgImage = PLANOGRAM_IMAGES.lleidaM1C2;
+  } else if (isMesa1Active && isCara2Active && isPratStore) {
+    bgImage = PLANOGRAM_IMAGES.pratM1C2;
   } else if (isMesa2Active) {
     bgImage = isCara2Active
       ? (store.hasPad8Pro ? PLANOGRAM_IMAGES.table2Mesa2Pad8ProCara2 : PLANOGRAM_IMAGES.table2Mesa2Cara2)

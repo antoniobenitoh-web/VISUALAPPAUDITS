@@ -3470,8 +3470,49 @@ export const getPositionsForSpace = (
     }));
 
     const isT3 = isTable3CampaignStore(storeOrId);
+    const storeIdUpper = (typeof storeOrId === 'string' ? storeOrId : storeOrId?.tiendaId || '').trim().toUpperCase();
     let pCara2Post: PlanogramPosition[] = [];
-    if (isT3) {
+    if (storeIdUpper === 'MIESD00187' || storeIdUpper === 'MIESD00175') {
+      const isLleida = storeIdUpper === 'MIESD00187';
+      const mirroredM1C2 = [
+        { pos: 12, device: 'Redmi Note 17 Pro Max 5G Black', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 14.0, pinY: 49.0 },
+        { pos: 13, device: 'Redmi Note 17 Pro Max 5G Green', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 18.6, pinY: 49.0 },
+        { pos: 14, device: 'Redmi Watch 6 Black', dummy: false, category: 'Wearable' as ProductCategory, pinX: 23.6, pinY: 49.0 },
+        { pos: 15, device: 'Redmi Note 17 Pro 5G Black', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 34.7, pinY: 49.0 },
+        { pos: 16, device: 'Redmi Note 17 Pro 5G Purple', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 39.2, pinY: 49.0 },
+        { pos: 17, device: 'Redmi Watch 6 Active Black', dummy: false, category: 'Wearable' as ProductCategory, pinX: 44.1, pinY: 49.0 },
+        { pos: 18, device: 'Redmi Note 17 5G Black', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 57.6, pinY: 49.0 },
+        { pos: 19, device: 'Redmi Note 17 5G Sky Teal', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 62.1, pinY: 49.0 },
+        ...(isLleida
+          ? [
+              { pos: 20, device: 'Redmi Buds 8', dummy: true, category: 'Audio' as ProductCategory, pinX: 76.2, pinY: 49.0 },
+              { pos: 21, device: 'Redmi Buds 8 Pro', dummy: true, category: 'Audio' as ProductCategory, pinX: 80.2, pinY: 49.0 },
+              { pos: 22, device: 'Redmi 17 5G Orange', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 85.0, pinY: 49.0 }
+            ]
+          : [
+              { pos: 20, device: 'Redmi 17 5G Orange', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 76.0, pinY: 49.0 },
+              { pos: 21, device: 'Redmi Buds 8', dummy: true, category: 'Audio' as ProductCategory, pinX: 82.0, pinY: 49.0 },
+              { pos: 22, device: 'Redmi Buds 8 Pro', dummy: true, category: 'Audio' as ProductCategory, pinX: 86.2, pinY: 49.0 }
+            ])
+      ];
+      pCara2Post = mirroredM1C2.map((item, index) => ({
+        id: `${tipoEspacioId}-${mesaId.replace(/\s+/g, '_')}-P${item.pos}`,
+        tipoEspacioId,
+        mesaId,
+        cara: 'Cara 2',
+        posicionNumero: item.pos,
+        categoria: item.category,
+        modeloOficial: item.device,
+        colorOficial: 'Estándar Oficial',
+        esDummy: item.dummy,
+        requiereImei: !item.dummy,
+        pinX: item.pinX,
+        pinY: item.pinY,
+        x: (index - mirroredM1C2.length / 2) * 0.35,
+        y: 0.78,
+        z: 0.35
+      }));
+    } else if (isT3) {
       const t3c2 = getImplantationTable3Cara2Specs();
       pCara2Post = t3c2.map((item, index) => ({
         id: `${tipoEspacioId}-${mesaId.replace(/\s+/g, '_')}-P${item.pos}`,
@@ -3610,10 +3651,53 @@ export const getPositionsForSpace = (
     const isCara2 = mesaId.includes('Cara 2') || mesaId.includes('Cara B');
     const isCara1 = mesaId.includes('Cara 1') || mesaId.includes('Cara A');
     const storeObj = typeof storeOrId === 'object' ? storeOrId : undefined;
+    const storeIdUpper = (typeof storeOrId === 'string' ? storeOrId : storeObj?.tiendaId || '').trim().toUpperCase();
     const isPad8ProStore = storeObj?.hasPad8Pro === true;
 
-    const c1Items = isPad8ProStore ? TABLE2_MESA2_PAD8PRO_CARA1_ITEMS : TABLE2_MESA2_CARA1_ITEMS;
-    const c2Items = isPad8ProStore ? TABLE2_MESA2_PAD8PRO_CARA2_ITEMS : TABLE2_MESA2_CARA2_ITEMS;
+    const LLEIDA_M2_C1_ITEMS = [
+      { pos: 1, device: 'Redmi Pad 2', dummy: false, category: 'Tablet' as ProductCategory, pinX: 13.5, pinY: 49.0 },
+      { pos: 2, device: 'Redmi 17 4G Blue', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 21.8, pinY: 49.0 },
+      { pos: 3, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 33.8, pinY: 49.0 },
+      { pos: 4, device: 'Redmi 17 5G Orange', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 42.3, pinY: 49.0 },
+      { pos: 5, device: 'Xiaomi Pad 8', dummy: false, category: 'Tablet' as ProductCategory, pinX: 50.2, pinY: 49.0 },
+      { pos: 6, device: 'Xiaomi Pad 8 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 70.0, pinY: 49.0 }
+    ];
+    const PRAT_M2_C1_ITEMS = [
+      { pos: 1, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 17.5, pinY: 49.0 },
+      { pos: 2, device: 'Redmi 17 5G Orange', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 27.1, pinY: 49.0 },
+      { pos: 3, device: 'Redmi Pad 2', dummy: false, category: 'Tablet' as ProductCategory, pinX: 39.2, pinY: 49.0 },
+      { pos: 4, device: 'Redmi 17 4G Blue', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 48.8, pinY: 49.0 },
+      { pos: 5, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 60.5, pinY: 49.0 },
+      { pos: 6, device: 'Xiaomi Pad 8', dummy: false, category: 'Tablet' as ProductCategory, pinX: 73.2, pinY: 49.0 }
+    ];
+    const MIRRORED_M2_C2_ITEMS = [
+      { pos: 1, device: 'Redmi Note 17 Pro Max 5G White&Orange', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 14.0, pinY: 49.0 },
+      { pos: 2, device: 'Redmi Note 17 Pro Max 5G White&Orange', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 18.7, pinY: 49.0 },
+      { pos: 3, device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 23.6, pinY: 49.0 },
+      { pos: 4, device: 'Redmi Note 17 Pro 5G Blue', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 34.7, pinY: 49.0 },
+      { pos: 5, device: 'Redmi Note 17 Pro 5G Purple', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 39.3, pinY: 49.0 },
+      { pos: 6, device: 'Redmi Watch 6 Active', dummy: false, category: 'Wearable' as ProductCategory, pinX: 44.0, pinY: 49.0 },
+      { pos: 7, device: 'Redmi 17 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 55.1, pinY: 49.0 },
+      { pos: 8, device: 'Redmi 17 5G Blue', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 59.7, pinY: 49.0 },
+      { pos: 9, device: 'Redmi Watch 6 Lite', dummy: false, category: 'Wearable' as ProductCategory, pinX: 64.4, pinY: 49.0 },
+      { pos: 10, device: 'Redmi Pad 2 SE 9.7"', dummy: false, category: 'Tablet' as ProductCategory, pinX: 76.8, pinY: 49.0 },
+      { pos: 11, device: 'Redmi 17 4G Green', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 85.2, pinY: 49.0 }
+    ];
+
+    const c1Items =
+      storeIdUpper === 'MIESD00187'
+        ? LLEIDA_M2_C1_ITEMS
+        : storeIdUpper === 'MIESD00175'
+        ? PRAT_M2_C1_ITEMS
+        : isPad8ProStore
+        ? TABLE2_MESA2_PAD8PRO_CARA1_ITEMS
+        : TABLE2_MESA2_CARA1_ITEMS;
+    const c2Items =
+      storeIdUpper === 'MIESD00187' || storeIdUpper === 'MIESD00175'
+        ? MIRRORED_M2_C2_ITEMS
+        : isPad8ProStore
+        ? TABLE2_MESA2_PAD8PRO_CARA2_ITEMS
+        : TABLE2_MESA2_CARA2_ITEMS;
 
     // Si es Mesa 2 unificada (sin especificar cara) -> devolver ambas caras integradas
     if (!isCara1 && !isCara2) {

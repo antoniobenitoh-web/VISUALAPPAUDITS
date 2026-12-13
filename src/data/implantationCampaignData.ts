@@ -688,11 +688,17 @@ export type ImplantationPlanogramImageKey =
   | 'mesa1Cara1X18Implantacion'
   | 'mesa1Cara1T2X18NoClipTt'
   | 'mesa1Cara1T2X18NoClipNoTt'
-  | 'mesa1Cara1T3X18WithClip';
+  | 'mesa1Cara1T3X18WithClip'
+  | 'lleidaM1C1'
+  | 'pratM1C1';
 
 export const getImplantationPlanogramImageKeyForStore = (
   storeOrId?: StoreCenter | string
 ): ImplantationPlanogramImageKey => {
+  const storeId = (typeof storeOrId === 'string' ? storeOrId : storeOrId?.tiendaId || '').trim().toUpperCase();
+  if (storeId === 'MIESD00187') return 'lleidaM1C1';
+  if (storeId === 'MIESD00175') return 'pratM1C1';
+
   const cfg = getX18StoreCampaignConfig(storeOrId);
   const isT1 = isTable1CampaignStore(storeOrId);
   const isT3 = isTable3CampaignStore(storeOrId);
@@ -1133,6 +1139,25 @@ export const getImplantationPositionSpecsForStore = (
         modeloSaliente: 'Xiaomi Watch S4',
         esDummySaliente: false
       }
+    ];
+  }
+
+  // Table 2 (2 mesas) — Media Lleida (MIESD00187) y Media El Prat (MIESD00175):
+  // Disposición real en espejo respecto a Tarragona (17T + Band a la izquierda, 18 Pro y 18 Pro Max a la derecha)
+  const storeIdUpper = (typeof storeOrId === 'string' ? storeOrId : storeOrId?.tiendaId || '').trim().toUpperCase();
+  if (storeIdUpper === 'MIESD00187' || storeIdUpper === 'MIESD00175') {
+    return [
+      { pos: 1, device: 'Xiaomi 17T Purple', color: 'Purple', dummy: false, category: 'Smartphone', pinX: 14.0, pinY: 49.0, isNewInstall: false },
+      { pos: 2, device: 'Xiaomi 17T Blue', color: 'Blue (Maqueta)', dummy: true, category: 'Smartphone', pinX: 18.8, pinY: 49.0, isNewInstall: false },
+      { pos: 3, device: 'Xiaomi Smart Band 11', color: 'Black', dummy: false, category: 'Wearable', pinX: 23.8, pinY: 49.0, isNewInstall: true },
+      { pos: 4, device: 'Xiaomi 17T Pro Blue', color: 'Blue', dummy: false, category: 'Smartphone', pinX: 34.7, pinY: 49.0, isNewInstall: false },
+      { pos: 5, device: 'Xiaomi Watch S5 46mm', color: 'Black', dummy: false, category: 'Wearable', pinX: 39.4, pinY: 49.0, isNewInstall: false },
+      { pos: 6, device: 'Xiaomi Watch S5 41mm', color: 'Black', dummy: false, category: 'Wearable', pinX: 43.9, pinY: 49.0, isNewInstall: true },
+      { pos: 7, device: 'Xiaomi Clip', color: 'Black / Sand Gold', dummy: false, category: 'Audio', pinX: 48.4, pinY: 49.0, isNewInstall: true },
+      { pos: 8, device: 'Xiaomi 18 Pro', color: p3Dummy ? 'Purple / Blue (Maqueta)' : 'Purple / Blue', dummy: p3Dummy, category: 'Smartphone', pinX: 59.0, pinY: 49.0, isNewInstall: true },
+      { pos: 9, device: 'Xiaomi 18 Pro', color: p4Dummy ? 'Purple / Blue (Maqueta)' : 'Purple / Blue', dummy: p4Dummy, category: 'Smartphone', pinX: 64.7, pinY: 49.0, isNewInstall: true },
+      { pos: 10, device: 'Xiaomi 18 Pro Max', color: p1Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy', dummy: p1Dummy, category: 'Smartphone', pinX: 75.1, pinY: 49.0, isNewInstall: true },
+      { pos: 11, device: 'Xiaomi 18 Pro Max', color: p2Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy', dummy: p2Dummy, category: 'Smartphone', pinX: 81.3, pinY: 49.0, isNewInstall: true }
     ];
   }
 
