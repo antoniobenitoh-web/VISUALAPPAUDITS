@@ -127,12 +127,33 @@ export const getStoreSpecificPlanogramImage = (
       if (isM1) return isCara2 ? PLANOGRAM_IMAGES.eciZgzM1C2 : PLANOGRAM_IMAGES.eciZgzM1C1;
       if (isMiniwall) return PLANOGRAM_IMAGES.eciZgzMiniwall;
       return null;
-    case 'MIESO00034': // Media Esplugues
+    case 'MIESO00034': // Media Esplugues (Table 1 Sin Clip + Top Table, izq -> der)
+    case 'MIESD00575': // Media Sant Antoni (reutiliza Esplugues)
+    case 'MIESP00037': // Media Girona 2 (reutiliza Esplugues)
       if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmEspluguesM1C2 : PLANOGRAM_IMAGES.mmEspluguesM1C1;
       return null;
-    case 'MIESD00203': // Media Zaragoza (Gran Casa)
+    case 'MIESD00178': // Media Parets (Table 1 Con Clip + Top Table, izq -> der)
+    case 'MIESD00113': // ECI Meridiana (Table 1 Con Clip + Top Table, izq -> der)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmEspluguesM1C2 : PLANOGRAM_IMAGES.mesa1Cara1T1X18WithClip;
+      return null;
+    case 'MIESD00203': // Media Zaragoza (Gran Casa · Table 2 Sin Clip + Top Table, izq -> der)
+    case 'MIESP03781': // Media Sabadell (reutiliza Media Zaragoza Gran Casa)
       if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmZgzGcM1C2 : PLANOGRAM_IMAGES.mmZgzGcM1C1;
       if (isM2) return isCara2 ? PLANOGRAM_IMAGES.mmZgzGcM2C2 : PLANOGRAM_IMAGES.mmZgzGcM2C1;
+      return null;
+    case 'MIESD00179': // Media Terrassa (Table 2 Con Clip Sin Pad 8 Pro + Wall, der -> izq, reutiliza Vilanova)
+    case 'MIESD00204': // Media Zaragoza 2 (Table 2 Con Clip Sin Pad 8 Pro + Wall, der -> izq, reutiliza Vilanova)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmVilScM1C2 : PLANOGRAM_IMAGES.mmVilScM1C1;
+      if (isM2) return isCara2 ? PLANOGRAM_IMAGES.mmVilanovaM2C2 : PLANOGRAM_IMAGES.mmVilScM2C1;
+      if (isWall) return PLANOGRAM_IMAGES.wallX183d;
+      return null;
+    case 'MIESD00174': // Media Barcelona 5 Fontanella (Table 2 Con Clip Con Pad 8 Pro + Wall, der -> izq)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmVilScM1C2 : PLANOGRAM_IMAGES.mmVilScM1C1;
+      if (isM2) return isCara2 ? PLANOGRAM_IMAGES.lleidaM2C2 : PLANOGRAM_IMAGES.lleidaM2C1;
+      if (isWall) return PLANOGRAM_IMAGES.wallX183d;
+      return null;
+    case 'MIESD00114': // ECI Can Dragó (Wall 3D ya listo; pendiente Mesa 1 invertida)
+      if (isWall) return PLANOGRAM_IMAGES.wallX183d;
       return null;
     default:
       return null;

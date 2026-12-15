@@ -1145,15 +1145,24 @@ export const getImplantationPositionSpecsForStore = (
   const storeIdUpper = (typeof storeOrId === 'string' ? storeOrId : storeOrId?.tiendaId || '').trim().toUpperCase();
 
   // Tiendas con mesas invertidas (espejo respecto a Tarragona):
-  // Media Lleida (MIESD00187), Media El Prat (MIESD00175), MM Vilanova (MIESD02181) y MM Sant Cugat (MIESD00180).
+  // Media Lleida (MIESD00187), Media El Prat (MIESD00175), MM Vilanova (MIESD02181), MM Sant Cugat (MIESD00180),
+  // Media Terrassa (MIESD00179), Media Zaragoza 2 (MIESD00204) y Media Barcelona 5 Fontanella (MIESD00174).
   // Regla oficial para mesas invertidas: se numera de derecha a izquierda (P01 en el extremo derecho -> P11 en el extremo izquierdo).
   if (
     storeIdUpper === 'MIESD00187' ||
     storeIdUpper === 'MIESD00175' ||
     storeIdUpper === 'MIESD02181' ||
-    storeIdUpper === 'MIESD00180'
+    storeIdUpper === 'MIESD00180' ||
+    storeIdUpper === 'MIESD00179' ||
+    storeIdUpper === 'MIESD00204' ||
+    storeIdUpper === 'MIESD00174'
   ) {
-    const isVilSc = storeIdUpper === 'MIESD02181' || storeIdUpper === 'MIESD00180';
+    const isVilSc =
+      storeIdUpper === 'MIESD02181' ||
+      storeIdUpper === 'MIESD00180' ||
+      storeIdUpper === 'MIESD00179' ||
+      storeIdUpper === 'MIESD00204' ||
+      storeIdUpper === 'MIESD00174';
     const mP1Dummy = cfg ? cfg.x18ProMaxLdu < 2 : true;
     const mP2Dummy = cfg ? cfg.x18ProMaxLdu < 1 : false;
     const mP3Dummy = cfg ? cfg.x18ProLdu < 2 : true;
@@ -1228,8 +1237,14 @@ export const getImplantationPositionSpecsForStore = (
     ];
   }
 
-  // Media Gavà (MIESO00033) y Media Esplugues (MIESO00034) — Table 1 SIN Clip calibrados a sus renders 3D
-  if (storeIdUpper === 'MIESO00033' || storeIdUpper === 'MIESO00034') {
+  // Media Gavà (MIESO00033), Media Esplugues (MIESO00034), Media Sant Antoni (MIESD00575) y Media Girona 2 (MIESP00037)
+  // Table 1 SIN Clip calibrados a sus renders 3D (Sant Antoni y Girona 2 reutilizan Esplugues)
+  if (
+    storeIdUpper === 'MIESO00033' ||
+    storeIdUpper === 'MIESO00034' ||
+    storeIdUpper === 'MIESD00575' ||
+    storeIdUpper === 'MIESP00037'
+  ) {
     const xs = storeIdUpper === 'MIESO00033'
       ? [17.2, 23.6, 34.6, 40.6, 52.4, 56.8, 61.8, 77.2, 81.8, 86.2]
       : [20.2, 26.2, 36.2, 42.2, 56.6, 61.0, 65.8, 76.6, 81.2, 85.8];
@@ -1262,8 +1277,8 @@ export const getImplantationPositionSpecsForStore = (
     ];
   }
 
-  // Media Zaragoza Gran Casa (MIESD00203) — Table 2 SIN Clip calibrado a su render 3D
-  if (storeIdUpper === 'MIESD00203') {
+  // Media Zaragoza Gran Casa (MIESD00203) y Media Sabadell (MIESP03781) — Table 2 SIN Clip calibrado a su render 3D
+  if (storeIdUpper === 'MIESD00203' || storeIdUpper === 'MIESP03781') {
     return [
       { pos: 1, device: 'Xiaomi 18 Pro Max', color: p1Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy', dummy: p1Dummy, category: 'Smartphone', pinX: 15.8, pinY: 49.0, isNewInstall: true },
       { pos: 2, device: 'Xiaomi 18 Pro Max', color: p2Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy', dummy: p2Dummy, category: 'Smartphone', pinX: 21.8, pinY: 49.0, isNewInstall: true },

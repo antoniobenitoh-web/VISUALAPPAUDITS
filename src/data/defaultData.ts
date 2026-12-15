@@ -3476,11 +3476,14 @@ export const getPositionsForSpace = (
       storeIdUpper === 'MIESD00187' ||
       storeIdUpper === 'MIESD00175' ||
       storeIdUpper === 'MIESD02181' ||
-      storeIdUpper === 'MIESD00180'
+      storeIdUpper === 'MIESD00180' ||
+      storeIdUpper === 'MIESD00179' ||
+      storeIdUpper === 'MIESD00204' ||
+      storeIdUpper === 'MIESD00174'
     ) {
       const isLleida = storeIdUpper === 'MIESD00187';
       // Regla mesas invertidas: numeración de derecha a izquierda (P12 -> P22)
-      // Aplicada a Media Lleida, Media El Prat, MM Vilanova y MM Sant Cugat
+      // Aplicada a Media Lleida, Media El Prat, MM Vilanova, MM Sant Cugat, Media Terrassa, Media Zaragoza 2 y Fontanella
       const mirroredM1C2 = [
         ...(isLleida
           ? [
@@ -3544,8 +3547,16 @@ export const getPositionsForSpace = (
         ? TABLE2_MESA1_CARA2_ITEMS
         : (items.length >= 22 ? items.slice(12, 22) : items.slice(Math.floor(items.length / 2)));
 
-      // En Media Esplugues (MIESO00034), en Mesa 1 Cara 2 las posiciones P11 y P12 están invertidas en el render (P11 Redmi Pad 2, P12 Redmi 17 4G)
-      if (storeIdUpper === 'MIESO00034' && c2RawItems.length >= 2) {
+      // En tiendas que usan el render Cara 2 de Esplugues (Esplugues, Sant Antoni, Girona 2, Parets, ECI Meridiana),
+      // las 2 primeras posiciones de Cara 2 están invertidas en el render (Redmi Pad 2 antes que Redmi 17 4G)
+      if (
+        (storeIdUpper === 'MIESO00034' ||
+          storeIdUpper === 'MIESD00575' ||
+          storeIdUpper === 'MIESP00037' ||
+          storeIdUpper === 'MIESD00178' ||
+          storeIdUpper === 'MIESD00113') &&
+        c2RawItems.length >= 2
+      ) {
         c2RawItems = [c2RawItems[1], c2RawItems[0], ...c2RawItems.slice(2)];
       }
 
@@ -3718,7 +3729,10 @@ export const getPositionsForSpace = (
       storeIdUpper === 'MIESD00187' ||
       storeIdUpper === 'MIESD00175' ||
       storeIdUpper === 'MIESD02181' ||
-      storeIdUpper === 'MIESD00180';
+      storeIdUpper === 'MIESD00180' ||
+      storeIdUpper === 'MIESD00179' ||
+      storeIdUpper === 'MIESD00204' ||
+      storeIdUpper === 'MIESD00174';
 
     const DIAGMAR_M2_C1_ITEMS = [
       { pos: 1, device: 'Redmi Note 17 Pro Max 5G White&Orange', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 16.0, pinY: 49.0 },
@@ -3747,13 +3761,17 @@ export const getPositionsForSpace = (
     const c1Items =
       storeIdUpper === 'MIESS00026'
         ? DIAGMAR_M2_C1_ITEMS
-        : storeIdUpper === 'MIESD00187'
+        : storeIdUpper === 'MIESD00187' || storeIdUpper === 'MIESD00174'
         ? LLEIDA_M2_C1_ITEMS
-        : storeIdUpper === 'MIESD00175' || storeIdUpper === 'MIESD02181' || storeIdUpper === 'MIESD00180'
+        : storeIdUpper === 'MIESD00175' ||
+          storeIdUpper === 'MIESD02181' ||
+          storeIdUpper === 'MIESD00180' ||
+          storeIdUpper === 'MIESD00179' ||
+          storeIdUpper === 'MIESD00204'
         ? PRAT_M2_C1_ITEMS
         : storeIdUpper === 'MIESS00003'
         ? ECI_DIAGONAL_M2_C1_ITEMS
-        : storeIdUpper === 'MIESD00203'
+        : storeIdUpper === 'MIESD00203' || storeIdUpper === 'MIESP03781'
         ? ZGZ_GC_M2_C1_ITEMS
         : isPad8ProStore
         ? TABLE2_MESA2_PAD8PRO_CARA1_ITEMS
