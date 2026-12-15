@@ -3472,9 +3472,15 @@ export const getPositionsForSpace = (
     const isT3 = isTable3CampaignStore(storeOrId);
     const storeIdUpper = (typeof storeOrId === 'string' ? storeOrId : storeOrId?.tiendaId || '').trim().toUpperCase();
     let pCara2Post: PlanogramPosition[] = [];
-    if (storeIdUpper === 'MIESD00187' || storeIdUpper === 'MIESD00175') {
+    if (
+      storeIdUpper === 'MIESD00187' ||
+      storeIdUpper === 'MIESD00175' ||
+      storeIdUpper === 'MIESD02181' ||
+      storeIdUpper === 'MIESD00180'
+    ) {
       const isLleida = storeIdUpper === 'MIESD00187';
       // Regla mesas invertidas: numeración de derecha a izquierda (P12 -> P22)
+      // Aplicada a Media Lleida, Media El Prat, MM Vilanova y MM Sant Cugat
       const mirroredM1C2 = [
         ...(isLleida
           ? [
@@ -3686,16 +3692,43 @@ export const getPositionsForSpace = (
       { pos: 11, device: 'Redmi Note 17 Pro Max 5G White&Orange', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 14.0, pinY: 49.0 }
     ];
 
+    const ECI_DIAGONAL_M2_C1_ITEMS = [
+      { pos: 1, device: 'Xiaomi Pad 8 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 17.5, pinY: 49.0 },
+      { pos: 2, device: 'Xiaomi Pad 8', dummy: false, category: 'Tablet' as ProductCategory, pinX: 38.2, pinY: 49.0 },
+      { pos: 3, device: 'Redmi 17 5G Orange', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 54.8, pinY: 49.0 },
+      { pos: 4, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 63.6, pinY: 49.0 },
+      { pos: 5, device: 'Redmi 17 4G Blue', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 78.0, pinY: 49.0 },
+      { pos: 6, device: 'Redmi Pad 2', dummy: false, category: 'Tablet' as ProductCategory, pinX: 85.2, pinY: 49.0 }
+    ];
+    const ZGZ_GC_M2_C1_ITEMS = [
+      { pos: 1, device: 'Xiaomi Pad 8', dummy: false, category: 'Tablet' as ProductCategory, pinX: 19.0, pinY: 49.0 },
+      { pos: 2, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 34.0, pinY: 49.0 },
+      { pos: 3, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 54.6, pinY: 49.0 },
+      { pos: 4, device: 'Redmi 17 5G Orange', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 63.2, pinY: 49.0 },
+      { pos: 5, device: 'Redmi Pad 2', dummy: false, category: 'Tablet' as ProductCategory, pinX: 75.2, pinY: 49.0 },
+      { pos: 6, device: 'Redmi 17 4G Blue', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 84.6, pinY: 49.0 }
+    ];
+
+    const isMirroredT2Store =
+      storeIdUpper === 'MIESD00187' ||
+      storeIdUpper === 'MIESD00175' ||
+      storeIdUpper === 'MIESD02181' ||
+      storeIdUpper === 'MIESD00180';
+
     const c1Items =
       storeIdUpper === 'MIESD00187'
         ? LLEIDA_M2_C1_ITEMS
-        : storeIdUpper === 'MIESD00175'
+        : storeIdUpper === 'MIESD00175' || storeIdUpper === 'MIESD02181' || storeIdUpper === 'MIESD00180'
         ? PRAT_M2_C1_ITEMS
+        : storeIdUpper === 'MIESS00003'
+        ? ECI_DIAGONAL_M2_C1_ITEMS
+        : storeIdUpper === 'MIESD00203'
+        ? ZGZ_GC_M2_C1_ITEMS
         : isPad8ProStore
         ? TABLE2_MESA2_PAD8PRO_CARA1_ITEMS
         : TABLE2_MESA2_CARA1_ITEMS;
     const c2Items =
-      storeIdUpper === 'MIESD00187' || storeIdUpper === 'MIESD00175'
+      isMirroredT2Store
         ? MIRRORED_M2_C2_ITEMS
         : isPad8ProStore
         ? TABLE2_MESA2_PAD8PRO_CARA2_ITEMS

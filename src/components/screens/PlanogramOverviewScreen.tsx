@@ -3,7 +3,7 @@ import { StoreCenter, PlanogramPosition, PositionAuditState, UserProfile, Visual
 import { DbService } from '../../services/dbService';
 import { getPositionsForSpace } from '../../data/defaultData';
 import { getImplantationPlanogramImageKeyForStore, getX18StoreCampaignConfig } from '../../data/implantationCampaignData';
-import { PLANOGRAM_IMAGES } from '../../data/planogramImages';
+import { PLANOGRAM_IMAGES, getStoreSpecificPlanogramImage } from '../../data/planogramImages';
 import { getStorePosmConfig, StorePosmItem } from '../../data/storePosmData';
 import { InteractiveColumnCanvas } from '../3d/InteractiveColumnCanvas';
 import { PosmInspectModal } from '../PosmInspectModal';
@@ -305,12 +305,12 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
   );
   const isMesa1Active = activeSpace.toUpperCase().includes('MESA 1');
 
-  const storeIdUpper = (store.tiendaId || '').trim().toUpperCase();
-  const isLleidaStore = storeIdUpper === 'MIESD00187';
-  const isPratStore = storeIdUpper === 'MIESD00175';
+  const storeSpecificBg = getStoreSpecificPlanogramImage(store.tiendaId, activeSpace, isCara2Active);
 
   let bgImage = PLANOGRAM_IMAGES.table1Cara1;
-  if (isLinealActive) {
+  if (storeSpecificBg) {
+    bgImage = storeSpecificBg;
+  } else if (isLinealActive) {
     bgImage = PLANOGRAM_IMAGES.linealSmartwatchImg;
   } else if (isMiniWallActive) {
     bgImage = isMiniwallX17 ? PLANOGRAM_IMAGES.miniwallX17Img : PLANOGRAM_IMAGES.miniwallImg;
@@ -320,14 +320,6 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
     bgImage = isCara2Active
       ? PLANOGRAM_IMAGES.tableCrfCara2
       : PLANOGRAM_IMAGES.tableCrfCara1;
-  } else if (isMesa2Active && isLleidaStore) {
-    bgImage = isCara2Active ? PLANOGRAM_IMAGES.lleidaM2C2 : PLANOGRAM_IMAGES.lleidaM2C1;
-  } else if (isMesa2Active && isPratStore) {
-    bgImage = isCara2Active ? PLANOGRAM_IMAGES.lleidaM2C2 : PLANOGRAM_IMAGES.pratM2C1;
-  } else if (isMesa1Active && isCara2Active && isLleidaStore) {
-    bgImage = PLANOGRAM_IMAGES.lleidaM1C2;
-  } else if (isMesa1Active && isCara2Active && isPratStore) {
-    bgImage = PLANOGRAM_IMAGES.pratM1C2;
   } else if (isMesa2Active) {
     bgImage = isCara2Active
       ? (store.hasPad8Pro ? PLANOGRAM_IMAGES.table2Mesa2Pad8ProCara2 : PLANOGRAM_IMAGES.table2Mesa2Cara2)

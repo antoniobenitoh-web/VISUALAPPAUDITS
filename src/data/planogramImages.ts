@@ -9,6 +9,7 @@ export const PLANOGRAM_IMAGES = {
   mesa1Cara1T2X18NoClipTt: './images/tables/mesa1_cara1_t2_x18_no_clip_tt.jpg',
   mesa1Cara1T2X18NoClipNoTt: './images/tables/mesa1_cara1_t2_x18_no_clip_no_tt.jpg',
   mesa1Cara1T3X18WithClip: './images/tables/mesa1_cara1_t3_x18_with_clip.jpg',
+  // Media Lleida & Media El Prat
   lleidaM1C1: './images/tables/lleida_m1_c1.jpg',
   lleidaM1C2: './images/tables/lleida_m1_c2.jpg',
   lleidaM2C1: './images/tables/lleida_m2_c1.jpg',
@@ -16,6 +17,38 @@ export const PLANOGRAM_IMAGES = {
   pratM1C1: './images/tables/prat_m1_c1.jpg',
   pratM1C2: './images/tables/prat_m1_c2.jpg',
   pratM2C1: './images/tables/prat_m2_c1.jpg',
+  // Nuevos renders específicos deduplicados (9 tiendas)
+  eciCornellaM1C1: './images/tables/eci_cornella_m1_c1.jpg',
+  eciCornellaM1C2: './images/tables/eci_cornella_m1_c2.jpg',
+  eciDiagonalM1C1: './images/tables/eci_diagonal_m1_c1.jpg',
+  eciDiagonalM1C2: './images/tables/eci_diagonal_m1_c2.jpg',
+  eciDiagonalM2C1: './images/tables/eci_diagonal_m2_c1.jpg',
+  eciDiagonalM2C2: './images/tables/eci_diagonal_m2_c2.jpg',
+  mmDiagmarMiniwall: './images/tables/mm_diagmar_miniwall.jpg',
+  mmDiagmarM1C1: './images/tables/mm_diagmar_m1_c1.jpg',
+  mmDiagmarM1C2: './images/tables/mm_diagmar_m1_c2.jpg',
+  mmDiagmarM2C1: './images/tables/mm_diagmar_m2_c1.jpg',
+  mmDiagmarM2C2: './images/tables/mm_diagmar_m2_c2.jpg',
+  mmDiagmarM3C1: './images/tables/mm_diagmar_m3_c1.jpg',
+  mmDiagmarM3C2: './images/tables/mm_diagmar_m3_c2.jpg',
+  mmVilScM1C1: './images/tables/mm_vil_sc_m1_c1.jpg',
+  mmVilScM1C2: './images/tables/mm_vil_sc_m1_c2.jpg',
+  mmVilScM2C1: './images/tables/mm_vil_sc_m2_c1.jpg',
+  mmVilanovaM2C2: './images/tables/mm_vilanova_m2_c2.jpg',
+  mmSantcugatM2C2: './images/tables/mm_santcugat_m2_c2.jpg',
+  wallX183d: './images/tables/wall_x18_3d.jpg',
+  mmGavaM1C1: './images/tables/mm_gava_m1_c1.jpg',
+  mmGavaM1C2: './images/tables/mm_gava_m1_c2.jpg',
+  eciZgzM1C1: './images/tables/eci_zgz_m1_c1.jpg',
+  eciZgzM1C2: './images/tables/eci_zgz_m1_c2.jpg',
+  eciZgzMiniwall: './images/tables/eci_zgz_miniwall.jpg',
+  mmEspluguesM1C1: './images/tables/mm_esplugues_m1_c1.jpg',
+  mmEspluguesM1C2: './images/tables/mm_esplugues_m1_c2.jpg',
+  mmZgzGcM1C1: './images/tables/mm_zgz_gc_m1_c1.jpg',
+  mmZgzGcM1C2: './images/tables/mm_zgz_gc_m1_c2.jpg',
+  mmZgzGcM2C1: './images/tables/mm_zgz_gc_m2_c1.jpg',
+  mmZgzGcM2C2: './images/tables/mm_zgz_gc_m2_c2.jpg',
+  // Base / genéricos
   table2Mesa1Cara1: './images/tables/table2_mesa1_cara1_xiaomi18_render.jpg',
   table2Mesa1Cara1Xiaomi18: './images/tables/table2_mesa1_cara1_xiaomi18_render.jpg',
   table2Mesa1Cara1NoWall: './images/tables/table2_mesa1_cara1_no_wall.jpg',
@@ -36,4 +69,72 @@ export const PLANOGRAM_IMAGES = {
   miniwallImg: './images/tables/miniwall_render.jpg',
   miniwallX17Img: './images/tables/miniwall_x17_render.jpg',
   linealSmartwatchImg: './images/tables/lineal_smartwatch.jpg'
+};
+
+/**
+ * Devuelve la imagen 3D específica de la tienda para un espacio/cara concreto, si existe.
+ */
+export const getStoreSpecificPlanogramImage = (
+  tiendaId: string | undefined,
+  activeSpace: string,
+  isCara2: boolean
+): string | null => {
+  const id = (tiendaId || '').trim().toUpperCase();
+  const sp = (activeSpace || '').toUpperCase();
+  const isM1 = sp.includes('MESA 1');
+  const isM2 = sp.includes('MESA 2');
+  const isM3 = sp.includes('MESA 3');
+  const isWall = sp.includes('WALL') && !sp.includes('MINIWALL');
+  const isMiniwall = sp.includes('MINIWALL');
+
+  switch (id) {
+    case 'MIESD00187': // Media Lleida
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.lleidaM1C2 : PLANOGRAM_IMAGES.lleidaM1C1;
+      if (isM2) return isCara2 ? PLANOGRAM_IMAGES.lleidaM2C2 : PLANOGRAM_IMAGES.lleidaM2C1;
+      return null;
+    case 'MIESD00175': // Media El Prat
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.pratM1C2 : PLANOGRAM_IMAGES.pratM1C1;
+      if (isM2) return isCara2 ? PLANOGRAM_IMAGES.lleidaM2C2 : PLANOGRAM_IMAGES.pratM2C1;
+      return null;
+    case 'MIESD00121': // ECI Cornellà
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.eciCornellaM1C2 : PLANOGRAM_IMAGES.eciCornellaM1C1;
+      return null;
+    case 'MIESS00003': // ECI Diagonal
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.eciDiagonalM1C2 : PLANOGRAM_IMAGES.eciDiagonalM1C1;
+      if (isM2) return isCara2 ? PLANOGRAM_IMAGES.eciDiagonalM2C2 : PLANOGRAM_IMAGES.eciDiagonalM2C1;
+      return null;
+    case 'MIESS00026': // Media Diagonal Mar (3 Mesas + Miniwall)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmDiagmarM1C2 : PLANOGRAM_IMAGES.mmDiagmarM1C1;
+      if (isM2) return isCara2 ? PLANOGRAM_IMAGES.mmDiagmarM2C2 : PLANOGRAM_IMAGES.mmDiagmarM2C1;
+      if (isM3) return isCara2 ? PLANOGRAM_IMAGES.mmDiagmarM3C2 : PLANOGRAM_IMAGES.mmDiagmarM3C1;
+      if (isMiniwall) return PLANOGRAM_IMAGES.mmDiagmarMiniwall;
+      return null;
+    case 'MIESD02181': // MM Vilanova (invertida, comparte M1 y M2C1 y Wall con Sant Cugat)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmVilScM1C2 : PLANOGRAM_IMAGES.mmVilScM1C1;
+      if (isM2) return isCara2 ? PLANOGRAM_IMAGES.mmVilanovaM2C2 : PLANOGRAM_IMAGES.mmVilScM2C1;
+      if (isWall) return PLANOGRAM_IMAGES.wallX183d;
+      return null;
+    case 'MIESD00180': // MM Sant Cugat (invertida)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmVilScM1C2 : PLANOGRAM_IMAGES.mmVilScM1C1;
+      if (isM2) return isCara2 ? PLANOGRAM_IMAGES.mmSantcugatM2C2 : PLANOGRAM_IMAGES.mmVilScM2C1;
+      if (isWall) return PLANOGRAM_IMAGES.wallX183d;
+      return null;
+    case 'MIESO00033': // Media Gavà
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmGavaM1C2 : PLANOGRAM_IMAGES.mmGavaM1C1;
+      if (isWall) return PLANOGRAM_IMAGES.wallX183d;
+      return null;
+    case 'MIESD00104': // ECI Zaragoza Sagasta
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.eciZgzM1C2 : PLANOGRAM_IMAGES.eciZgzM1C1;
+      if (isMiniwall) return PLANOGRAM_IMAGES.eciZgzMiniwall;
+      return null;
+    case 'MIESO00034': // Media Esplugues
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmEspluguesM1C2 : PLANOGRAM_IMAGES.mmEspluguesM1C1;
+      return null;
+    case 'MIESD00203': // Media Zaragoza (Gran Casa)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmZgzGcM1C2 : PLANOGRAM_IMAGES.mmZgzGcM1C1;
+      if (isM2) return isCara2 ? PLANOGRAM_IMAGES.mmZgzGcM2C2 : PLANOGRAM_IMAGES.mmZgzGcM2C1;
+      return null;
+    default:
+      return null;
+  }
 };
