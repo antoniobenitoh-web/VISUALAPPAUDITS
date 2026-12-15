@@ -1,72 +1,39 @@
-import table1Cara1 from '../assets/tables/table1_cara1_render.jpg?inline';
-import table1Cara1Xiaomi18 from '../assets/tables/table1_cara1_xiaomi18_render.jpg?inline';
-import table2Mesa1Cara1Xiaomi18 from '../assets/tables/table2_mesa1_cara1_xiaomi18_render.jpg?inline';
-import table2Mesa1Cara1NoWall from '../assets/tables/table2_mesa1_cara1_no_wall.jpg?inline';
-import table2Mesa1Cara2 from '../assets/tables/table2_mesa1_cara2_render.jpg?inline';
-import table2Mesa1Cara2NoWall from '../assets/tables/table2_mesa1_cara2_no_wall.jpg?inline';
-import table1Cara2 from '../assets/tables/table1_cara2_render.jpg?inline';
-import table1WallCara1 from '../assets/tables/table1_wall_cara1_render.jpg?inline';
-import table1WallCara2 from '../assets/tables/table1_wall_cara2_render.jpg?inline';
-import table2Mesa2Cara1 from '../assets/tables/table2_mesa2_cara1.jpg?inline';
-import table2Mesa2Cara1NoWall from '../assets/tables/table2_mesa2_cara1_no_wall.jpg?inline';
-import table2Mesa2Pad8ProCara1 from '../assets/tables/table2_mesa2_pad8pro_cara1.jpg?inline';
-import table2Mesa2Cara2 from '../assets/tables/table2_mesa2_cara2.jpg?inline';
-import table2Mesa2Pad8ProCara2 from '../assets/tables/table2_mesa2_pad8pro_cara2.jpg?inline';
-import tableCrfCara1 from '../assets/tables/table_crf_cara1_render.jpg?inline';
-import tableCrfCara2 from '../assets/tables/table_crf_cara2_render.jpg?inline';
-import wallImg from '../assets/tables/wall.jpg?inline';
-import wallX18Img from '../assets/tables/wall_x18.jpg?inline';
-import miniwallImg from '../assets/tables/miniwall_render.jpg?inline';
-import miniwallX17Img from '../assets/tables/miniwall_x17_render.jpg?inline';
-import linealSmartwatchImg from '../assets/tables/lineal_smartwatch.jpg?inline';
-import mesa1Cara1X18Implantacion from '../assets/tables/mesa1_cara1_x18_implantacion.jpg?inline';
-import mesa1Cara1T1X18WithClip from '../assets/tables/mesa1_cara1_t1_x18_with_clip.jpg?inline';
-import mesa1Cara1T1X18NoClip from '../assets/tables/mesa1_cara1_t1_x18_no_clip.jpg?inline';
-import mesa1Cara1T2X18NoClipTt from '../assets/tables/mesa1_cara1_t2_x18_no_clip_tt.jpg?inline';
-import mesa1Cara1T2X18NoClipNoTt from '../assets/tables/mesa1_cara1_t2_x18_no_clip_no_tt.jpg?inline';
-import mesa1Cara1T3X18WithClip from '../assets/tables/mesa1_cara1_t3_x18_with_clip.jpg?inline';
-import lleidaM1C1 from '../assets/tables/lleida_m1_c1.jpg?inline';
-import lleidaM1C2 from '../assets/tables/lleida_m1_c2.jpg?inline';
-import lleidaM2C1 from '../assets/tables/lleida_m2_c1.jpg?inline';
-import lleidaM2C2 from '../assets/tables/lleida_m2_c2.jpg?inline';
-import pratM1C1 from '../assets/tables/prat_m1_c1.jpg?inline';
-import pratM1C2 from '../assets/tables/prat_m1_c2.jpg?inline';
-import pratM2C1 from '../assets/tables/prat_m2_c1.jpg?inline';
-
+// Referencias estáticas a imágenes en public/images/tables/
+// Se cargan bajo demanda (sin ?inline base64) para mantener el bundle JS ligero y rápido en móvil
 export const PLANOGRAM_IMAGES = {
-  table1Cara1,
-  table1Cara1Xiaomi18,
-  mesa1Cara1X18Implantacion,
-  mesa1Cara1T1X18WithClip,
-  mesa1Cara1T1X18NoClip,
-  mesa1Cara1T2X18NoClipTt,
-  mesa1Cara1T2X18NoClipNoTt,
-  mesa1Cara1T3X18WithClip,
-  lleidaM1C1,
-  lleidaM1C2,
-  lleidaM2C1,
-  lleidaM2C2,
-  pratM1C1,
-  pratM1C2,
-  pratM2C1,
-  table2Mesa1Cara1: table2Mesa1Cara1Xiaomi18,
-  table2Mesa1Cara1Xiaomi18,
-  table2Mesa1Cara1NoWall,
-  table2Mesa1Cara2,
-  table2Mesa1Cara2NoWall,
-  table1Cara2,
-  table1WallCara1,
-  table1WallCara2,
-  table2Mesa2Cara1,
-  table2Mesa2Cara1NoWall,
-  table2Mesa2Pad8ProCara1,
-  table2Mesa2Cara2,
-  table2Mesa2Pad8ProCara2,
-  tableCrfCara1,
-  tableCrfCara2,
-  wallImg,
-  wallX18Img,
-  miniwallImg,
-  miniwallX17Img,
-  linealSmartwatchImg
+  table1Cara1: './images/tables/table1_cara1_render.jpg',
+  table1Cara1Xiaomi18: './images/tables/table1_cara1_xiaomi18_render.jpg',
+  mesa1Cara1X18Implantacion: './images/tables/mesa1_cara1_x18_implantacion.jpg',
+  mesa1Cara1T1X18WithClip: './images/tables/mesa1_cara1_t1_x18_with_clip.jpg',
+  mesa1Cara1T1X18NoClip: './images/tables/mesa1_cara1_t1_x18_no_clip.jpg',
+  mesa1Cara1T2X18NoClipTt: './images/tables/mesa1_cara1_t2_x18_no_clip_tt.jpg',
+  mesa1Cara1T2X18NoClipNoTt: './images/tables/mesa1_cara1_t2_x18_no_clip_no_tt.jpg',
+  mesa1Cara1T3X18WithClip: './images/tables/mesa1_cara1_t3_x18_with_clip.jpg',
+  lleidaM1C1: './images/tables/lleida_m1_c1.jpg',
+  lleidaM1C2: './images/tables/lleida_m1_c2.jpg',
+  lleidaM2C1: './images/tables/lleida_m2_c1.jpg',
+  lleidaM2C2: './images/tables/lleida_m2_c2.jpg',
+  pratM1C1: './images/tables/prat_m1_c1.jpg',
+  pratM1C2: './images/tables/prat_m1_c2.jpg',
+  pratM2C1: './images/tables/prat_m2_c1.jpg',
+  table2Mesa1Cara1: './images/tables/table2_mesa1_cara1_xiaomi18_render.jpg',
+  table2Mesa1Cara1Xiaomi18: './images/tables/table2_mesa1_cara1_xiaomi18_render.jpg',
+  table2Mesa1Cara1NoWall: './images/tables/table2_mesa1_cara1_no_wall.jpg',
+  table2Mesa1Cara2: './images/tables/table2_mesa1_cara2_render.jpg',
+  table2Mesa1Cara2NoWall: './images/tables/table2_mesa1_cara2_no_wall.jpg',
+  table1Cara2: './images/tables/table1_cara2_render.jpg',
+  table1WallCara1: './images/tables/table1_wall_cara1_render.jpg',
+  table1WallCara2: './images/tables/table1_wall_cara2_render.jpg',
+  table2Mesa2Cara1: './images/tables/table2_mesa2_cara1.jpg',
+  table2Mesa2Cara1NoWall: './images/tables/table2_mesa2_cara1_no_wall.jpg',
+  table2Mesa2Pad8ProCara1: './images/tables/table2_mesa2_pad8pro_cara1.jpg',
+  table2Mesa2Cara2: './images/tables/table2_mesa2_cara2.jpg',
+  table2Mesa2Pad8ProCara2: './images/tables/table2_mesa2_pad8pro_cara2.jpg',
+  tableCrfCara1: './images/tables/table_crf_cara1_render.jpg',
+  tableCrfCara2: './images/tables/table_crf_cara2_render.jpg',
+  wallImg: './images/tables/wall.jpg',
+  wallX18Img: './images/tables/wall_x18.jpg',
+  miniwallImg: './images/tables/miniwall_render.jpg',
+  miniwallX17Img: './images/tables/miniwall_x17_render.jpg',
+  linealSmartwatchImg: './images/tables/lineal_smartwatch.jpg'
 };

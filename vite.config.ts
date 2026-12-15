@@ -12,7 +12,7 @@ export default defineConfig({
       hour: '2-digit', 
       minute: '2-digit'
     })),
-    __APP_VERSION__: JSON.stringify('1.3.6')
+    __APP_VERSION__: JSON.stringify('1.3.7')
   },
   plugins: [
     react(),
@@ -51,8 +51,21 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
-        maximumFileSizeToCacheInBytes: 10 * 1024 * 1024, // 10MB para empaquetar Three.js, ExcelJS e imágenes de planogramas en caché offline
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,json,jpg}']
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        globPatterns: ['**/*.{js,css,html,ico,svg}'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/images\/.*\.(?:png|jpg|jpeg|webp|svg)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'planogram-images-cache',
+              expiration: {
+                maxEntries: 120,
+                maxAgeSeconds: 60 * 60 * 24 * 30
+              }
+            }
+          }
+        ]
       }
     })
   ]
