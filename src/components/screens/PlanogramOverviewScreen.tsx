@@ -71,6 +71,7 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
     if (onViewModeChange) onViewModeChange(mode);
   };
   const [showLegend, setShowLegend] = useState(false);
+  const [listFilter, setListFilter] = useState<'all' | 'pending' | 'ok' | 'incident'>('all');
   const [zoomLevel, setZoomLevel] = useState<number>(1);
   const pinchStartDistRef = useRef<number | null>(null);
   const pinchStartZoomRef = useRef<number>(1);
@@ -1124,58 +1125,216 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
 
             </div>
           ) : (
-            /* Vista Lista de Posiciones */
-            <div className="w-full h-full bg-slate-900 p-3.5 sm:p-6 overflow-y-auto space-y-2">
-              <div className="text-xs font-bold text-slate-400 mb-2 uppercase tracking-wider">
-                Terminales en {activeSpace} ({positions.length})
-              </div>
-              {positions.map((p) => {
-                const pState = getPosAuditState(p);
-                const isOk = pState?.estadoPosicion === 'OK';
-                const isInc = pState?.estadoPosicion === 'Incidencia';
-                const isSel = selectedPos?.id === p.id;
+            /* Vista Lista de Posiciones (Estilo Claro Profesional + Filtros + Agrupación por Cara) */
+            <div className="w-full h-full bg-slate-50 p-3 sm:p-5 overflow-y-auto space-y-3">
+              {(() => {
+                const okCount = positions.filter((p) => getPosAuditState(p)?.estadoPosicion === 'OK').length;
+                const incCount = positions.filter((p) => getPosAuditState(p)?.estadoPosicion === 'Incidencia').length;
+                const pendingCount = positions.length - okCount - incCount;
+
+                const matchesFilter = (p: PlanogramPosition) => {
+                  const st = getPosAuditState(p)?.estadoPosicion;
+                  if (listFilter === 'ok') return st === 'OK';
+                  if (listFilter === 'incident') return st === 'Incidencia';
+                  if (listFilter === 'pending') return st !== 'OK' && st !== 'Incidencia';
+                  return true;
+                };
+
+                const filtered = positions.filter(matchesFilter);
+
+                const hasCaras =
+                  isMesaActive &&
+                  positions.some((p) => p.cara === 'Cara 1') &&
+                  positions.some((p) => p.cara === 'Cara 2');
+
+                const sections: Array<{ title: string; done: number; total: number; items: PlanogramPosition[] }> = hasCaras
+                  ? [
+                      {
+                        title: 'Cara 1',
+                        done: positions.filter((p) => p.cara === 'Cara 1' && (getPosAuditState(p)?.estadoPosicion === 'OK' || getPosAuditState(p)?.estadoPosicion === 'Incidencia')).length,
+                        total: positions.filter((p) => p.cara === 'Cara 1').length,
+                        items: filtered.filter((p) => p.cara === 'Cara 1')
+                      },
+                      {
+                        title: 'Cara 2',
+                        done: positions.filter((p) => p.cara === 'Cara 2' && (getPosAuditState(p)?.estadoPosicion === 'OK' || getPosAuditState(p)?.estadoPosicion === 'Incidencia')).length,
+                        total: positions.filter((p) => p.cara === 'Cara 2').length,
+                        items: filtered.filter((p) => p.cara === 'Cara 2')
+                      }
+                    ].filter((s) => s.items.length > 0)
+                  : [
+                      {
+                        title: activeSpace,
+                        done: okCount + incCount,
+                        total: positions.length,
+                        items: filtered
+                      }
+                    ];
 
                 return (
-                  <div
-                    key={p.id}
-                    onClick={() => setSelectedPos(p)}
-                    className={`p-3 rounded-2xl border transition-all cursor-pointer flex items-center justify-between ${
-                      isSel
-                        ? 'bg-white/15 border-[#009ca6] ring-2 ring-[#009ca6]/40 shadow-md text-white'
-                        : 'bg-white/5 border-white/10 hover:bg-white/10 text-slate-200'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className={`w-8 h-8 rounded-xl font-black text-xs flex items-center justify-center shrink-0 ${
-                        isOk ? 'bg-emerald-500 text-white' : isInc ? 'bg-rose-500 text-white' : 'bg-white/10 text-slate-200'
-                      }`}>
-                        {String(p.posicionNumero).padStart(2, '0')}
-                      </span>
-                      <div>
-                        <p className="text-xs sm:text-sm font-bold truncate">{p.modeloOficial}</p>
-                        <p className="text-[10px] text-teal-300/80">{p.categoria} • <span className="font-semibold text-white">{p.esDummy ? 'Maqueta' : 'LDU'}</span></p>
-                        {pState?.imeiSerial && pState.imeiSerial !== '-' && (
-                          <p className="text-[10px] font-mono font-bold text-teal-300 mt-0.5">IMEI: {pState.imeiSerial}</p>
-                        )}
-                      </div>
+                  <>
+                    {/* Barra de filtros rápidos */}
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                      {(
+                        [
+                          { id: 'all', label: 'Todos', count: positions.length },
+                          { id: 'pending', label: 'Pendientes', count: pendingCount },
+                          { id: 'ok', label: 'OK', count: okCount },
+                          { id: 'incident', label: 'Incidencias', count: incCount }
+                        ] as const
+                      ).map((tab) => {
+                        const active = listFilter === tab.id;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setListFilter(tab.id)}
+                            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition whitespace-nowrap flex items-center gap-1.5 cursor-pointer border ${
+                              active
+                                ? 'bg-[#104a60] text-white border-[#104a60] shadow-xs'
+                                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                            }`}
+                          >
+                            <span>{tab.label}</span>
+                            <span
+                              className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
+                                active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                              }`}
+                            >
+                              {tab.count}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
 
-                    <div>
-                      {isOk ? (
-                        <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> OK
-                        </span>
-                      ) : isInc ? (
-                        <span className="text-[10px] font-bold text-rose-400 flex items-center gap-1">
-                          <AlertTriangle className="w-3.5 h-3.5" /> Incidencia
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-bold text-slate-400">Pendiente</span>
-                      )}
-                    </div>
-                  </div>
+                    {filtered.length === 0 ? (
+                      <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-1.5">
+                        <CheckCircle2 className="w-7 h-7 text-emerald-500 mx-auto" />
+                        <p className="text-xs font-black text-slate-800">
+                          {listFilter === 'pending'
+                            ? '¡Todos los puestos están auditados!'
+                            : 'No hay puestos en este filtro'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setListFilter('all')}
+                          className="text-[11px] font-bold text-[#009ca6] hover:underline cursor-pointer"
+                        >
+                          Ver todos los puestos
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {sections.map((section) => (
+                          <div key={section.title} className="space-y-2">
+                            <div className="flex items-center justify-between px-1">
+                              <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                                {section.title}
+                              </span>
+                              <span
+                                className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                                  section.done === section.total && section.total > 0
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-200/80 text-slate-600'
+                                }`}
+                              >
+                                {section.done}/{section.total}
+                              </span>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              {section.items.map((p) => {
+                                const pState = getPosAuditState(p);
+                                const isOk = pState?.estadoPosicion === 'OK';
+                                const isInc = pState?.estadoPosicion === 'Incidencia';
+
+                                return (
+                                  <button
+                                    key={p.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedPos(p);
+                                      onSelectPosition(p);
+                                    }}
+                                    className={`w-full text-left px-3 py-2.5 rounded-2xl border transition active:scale-[0.99] cursor-pointer flex items-center justify-between gap-2.5 shadow-2xs ${
+                                      isOk
+                                        ? 'bg-emerald-50/40 border-emerald-200/90 hover:border-emerald-400'
+                                        : isInc
+                                        ? 'bg-rose-50/40 border-rose-200/90 hover:border-rose-400'
+                                        : 'bg-white border-slate-200/90 hover:border-[#009ca6]'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                      <span
+                                        className={`w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center shrink-0 ${
+                                          isOk
+                                            ? 'bg-emerald-500 text-white shadow-xs'
+                                            : isInc
+                                            ? 'bg-rose-500 text-white shadow-xs'
+                                            : 'bg-[#104a60] text-white'
+                                        }`}
+                                      >
+                                        P{String(p.posicionNumero).padStart(2, '0')}
+                                      </span>
+                                      <div className="min-w-0 flex-1">
+                                        <p className="text-xs sm:text-sm font-black text-slate-900 truncate leading-tight">
+                                          {p.modeloOficial}
+                                        </p>
+                                        <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                          <span
+                                            className={`text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md ${
+                                              p.esDummy
+                                                ? 'bg-orange-100 text-orange-800'
+                                                : 'bg-teal-100 text-teal-800'
+                                            }`}
+                                          >
+                                            {p.esDummy ? 'Maqueta' : 'LDU'}
+                                          </span>
+                                          <span className="text-[10px] font-semibold text-slate-500">
+                                            {p.categoria}
+                                          </span>
+                                          {isInc && pState?.tipoIncidencia && (
+                                            <span className="text-[10px] font-bold text-rose-600 truncate">
+                                              · {pState.tipoIncidencia}
+                                            </span>
+                                          )}
+                                        </div>
+                                        {pState?.imeiSerial &&
+                                          pState.imeiSerial !== '-' &&
+                                          !pState.imeiSerial.includes('Maqueta') && (
+                                            <p className="text-[10px] font-mono font-bold text-slate-600 mt-0.5 truncate">
+                                              {pState.imeiSerial}
+                                            </p>
+                                          )}
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {isOk ? (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                                          <CheckCircle2 className="w-3 h-3" />
+                                          OK
+                                        </span>
+                                      ) : isInc ? (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-black">
+                                          <AlertTriangle className="w-3 h-3" />
+                                          Inc.
+                                        </span>
+                                      ) : null}
+                                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 );
-              })}
+              })()}
             </div>
           )}
         </div>
