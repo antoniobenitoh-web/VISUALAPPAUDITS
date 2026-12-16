@@ -919,8 +919,7 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
                         </div>
                       </button>
                     </div>
-                  ) : null;
-                  })()}
+                  )}
                 </div>
 
                 {/* Barra inferior de estado y acción directa */}
