@@ -80,6 +80,7 @@ interface DeviceIdentifyScreenProps {
   store: StoreCenter;
   currentUser: UserProfile;
   currentState?: PositionAuditState;
+  nextPositionLabel?: string;
   onConfirmSuccess: (state: PositionAuditState, andNext: boolean) => void;
   onBack: () => void;
 }
@@ -91,6 +92,7 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
   store,
   currentUser,
   currentState,
+  nextPositionLabel,
   onConfirmSuccess,
   onBack
 }) => {
@@ -1540,14 +1542,36 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                onClick={() => finalizeAudit(true)}
-                className="w-full bg-gradient-to-r from-[#009ca6] to-[#00b4bf] hover:from-[#008992] hover:to-[#00a3ad] active:scale-[0.98] text-white font-black py-4 rounded-2xl shadow-xl shadow-[#009ca6]/20 transition text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>Guardar y Continuar</span>
-                <ChevronRight className="w-5 h-5" />
-              </button>
+              <div className="space-y-2">
+                {nextPositionLabel ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => finalizeAudit(true)}
+                      className="w-full bg-gradient-to-r from-[#009ca6] to-[#00b4bf] hover:from-[#008992] hover:to-[#00a3ad] active:scale-[0.98] text-white font-black py-3.5 rounded-2xl shadow-xl shadow-[#009ca6]/20 transition text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span className="truncate">Guardar y siguiente ({nextPositionLabel})</span>
+                      <ChevronRight className="w-5 h-5 shrink-0" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => finalizeAudit(false)}
+                      className="w-full bg-white hover:bg-slate-50 active:scale-[0.98] text-[#104a60] font-bold py-2.5 rounded-xl border border-slate-200 transition text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Guardar y volver al planograma</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => finalizeAudit(false)}
+                    className="w-full bg-gradient-to-r from-[#009ca6] to-[#00b4bf] hover:from-[#008992] hover:to-[#00a3ad] active:scale-[0.98] text-white font-black py-4 rounded-2xl shadow-xl shadow-[#009ca6]/20 transition text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <span>Guardar y Volver al Planograma</span>
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>

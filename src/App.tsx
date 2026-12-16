@@ -12,6 +12,7 @@ import {
 import { AuthService } from './services/authService';
 import { DbService } from './services/dbService';
 import { SheetsService } from './services/sheetsService';
+import { getPositionsForSpace } from './data/defaultData';
 import { ACTIVE_IMPLANTATION_CAMPAIGN } from './data/implantationCampaignData';
 
 // Pantallas del flujo responsive adaptadas a Móvil y PC
@@ -200,6 +201,16 @@ export const App: React.FC = () => {
     setAuditStates({});
   };
 
+  const getNextPositionInActiveSpace = (store: StoreCenter, currentPos: PlanogramPosition): PlanogramPosition | null => {
+    const spaceKey = activeAuditSpace || currentPos.mesaId;
+    const spacePositions = getPositionsForSpace(store.tipoEspacioId, spaceKey, store);
+    const idx = spacePositions.findIndex((p) => p.id === currentPos.id);
+    if (idx >= 0 && idx + 1 < spacePositions.length) {
+      return spacePositions[idx + 1];
+    }
+    return null;
+  };
+
   const handleConfirmPosition = (state: PositionAuditState, andNext: boolean) => {
     if (!selectedStore) return;
     const updated = {
@@ -208,6 +219,16 @@ export const App: React.FC = () => {
     };
     setAuditStates(updated);
     DbService.saveDraft(selectedStore.tiendaId, Object.values(updated));
+
+    if (andNext && selectedPosition) {
+      const nextPos = getNextPositionInActiveSpace(selectedStore, selectedPosition);
+      if (nextPos) {
+        setLastAuditPositionId(nextPos.id);
+        setSelectedPosition(nextPos);
+        setCurrentStep('device_identify');
+        return;
+      }
+    }
 
     setCurrentStep('planogram_3d');
     setSelectedPosition(null);
@@ -399,22 +420,34 @@ export const App: React.FC = () => {
             />
           )}
 
-          {currentStep === 'device_identify' && selectedStore && selectedPosition && (
-            <DeviceIdentifyScreen
-              position={selectedPosition}
-              store={selectedStore}
-              currentUser={currentUser}
-              currentState={auditStates[selectedPosition.id]}
-              onConfirmSuccess={handleConfirmPosition}
-              onBack={() => setCurrentStep('planogram_3d')}
-            />
-          )}
+          {currentStep === 'device_identify' && selectedStore && selectedPosition && (() => {
+            const nextPos = getNextPositionInActiveSpace(selectedStore, selectedPosition);
+            const nextLabel = nextPos
+              ? `P${String(nextPos.posicionNumero).padStart(2, '0')}`
+              : undefined;
+            return (
+              <DeviceIdentifyScreen
+                key={selectedPosition.id}
+                position={selectedPosition}
+                store={selectedStore}
+                currentUser={currentUser}
+                currentState={auditStates[selectedPosition.id]}
+                nextPositionLabel={nextLabel}
+                onConfirmSuccess={handleConfirmPosition}
+                onBack={() => setCurrentStep('planogram_3d')}
+              />
+            );
+          })()}
 
           {currentStep === 'audit_summary' && selectedStore && (
             <AuditSummaryScreen
               store={selectedStore}
               currentUser={currentUser}
               auditStates={auditStates}
+              onJumpToSpace={(space) => {
+                setActiveAuditSpace(space);
+                setCurrentStep('planogram_3d');
+              }}
               onFinishComplete={() => {
                 setCurrentStep('store_select');
                 setSelectedStore(null);

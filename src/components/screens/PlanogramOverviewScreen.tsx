@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { StoreCenter, PlanogramPosition, PositionAuditState, UserProfile, VisualElementAuditState } from '../../types';
 import { DbService } from '../../services/dbService';
 import { getPositionsForSpace } from '../../data/defaultData';
@@ -72,6 +72,34 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
   };
   const [showLegend, setShowLegend] = useState(false);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartZoomRef = useRef<number>(1);
+
+  const handleCanvasTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDistRef.current = Math.hypot(dx, dy);
+      pinchStartZoomRef.current = zoomLevel;
+    }
+  };
+
+  const handleCanvasTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length === 2 && pinchStartDistRef.current) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      const ratio = dist / pinchStartDistRef.current;
+      const nextZoom = Math.min(2.0, Math.max(0.85, pinchStartZoomRef.current * ratio));
+      setZoomLevel(nextZoom);
+    }
+  };
+
+  const handleCanvasTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length < 2) {
+      pinchStartDistRef.current = null;
+    }
+  };
 
   const posmConfig = useMemo(() => getStorePosmConfig(store.tiendaId), [store.tiendaId]);
   const posmItems = useMemo(() => posmConfig?.elementos || [], [posmConfig]);
@@ -438,18 +466,6 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
             </div>
           </div>
 
-          {posmItems.length > 0 && (
-            <button
-              onClick={() => setShowPosmDrawer(true)}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#ff6900]/80 to-[#ff6900] hover:brightness-110 text-white transition text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md"
-              title="Abrir checklist de POSM & Visibilidad"
-            >
-              <Building2 className="w-3.5 h-3.5" />
-              <span className="hidden xs:inline">POSM</span>
-              <span>({auditedPosmCount}/{posmItems.length})</span>
-            </button>
-          )}
-
           <button
             onClick={() => setShowLegend(!showLegend)}
             className="p-1.5 sm:p-2 rounded-xl bg-white/10 hover:bg-white/20 text-teal-200 transition text-xs font-semibold flex items-center gap-1 cursor-pointer"
@@ -485,52 +501,167 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
         </div>
       )}
 
-      {/* BARRA DE SUPERFICIES Y SWITCH DE MODO */}
-      <div className="px-3.5 sm:px-6 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
-        {/* Selector de Superficie / Mueble */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none max-w-full">
-          {availableSpaces.map((space) => {
-            const isSelected = activeSpace === space;
-            return (
+      {/* BARRA DE SUPERFICIES CON PROGRESO + SELECTOR DE CARA FUERA DE LA IMAGEN */}
+      <div className="px-3 sm:px-6 py-2 bg-slate-50 border-b border-slate-200 space-y-2">
+        {/* Fila 1: Pestañas de Espacio / Mesa / POSM con progreso en vivo */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none max-w-full">
+            {availableSpaces.map((space) => {
+              const isSelected = activeSpace === space;
+              const isSpacePosm = space.toUpperCase() === 'POSM';
+              const spPositions = isSpacePosm ? [] : getPositionsForSpace(store.tipoEspacioId, space, store);
+              const spAudited = isSpacePosm
+                ? auditedPosmCount
+                : spPositions.filter((p) => {
+                    const st = getPosAuditState(p);
+                    return st && st.estadoPosicion !== 'Pendiente';
+                  }).length;
+              const spTotal = isSpacePosm ? posmItems.length : spPositions.length;
+              const isDone = spTotal > 0 && spAudited >= spTotal;
+
+              return (
+                <button
+                  key={space}
+                  onClick={() => {
+                    setActiveSpace(space);
+                    const newPositions = getPositionsForSpace(store.tipoEspacioId, space, store);
+                    if (newPositions.length > 0) setSelectedPos(newPositions[0]);
+                  }}
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 shrink-0 ${
+                    isSelected
+                      ? 'bg-[#104a60] text-white shadow-xs ring-2 ring-[#009ca6]/40'
+                      : 'bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200'
+                  }`}
+                >
+                  <Layers className={`w-3.5 h-3.5 ${isSelected ? 'text-[#00c4cc]' : 'text-slate-400'}`} />
+                  <span>{space}</span>
+                  {spTotal > 0 && (
+                    <span
+                      className={`text-[10px] font-black px-1.5 py-0.2 rounded-md ${
+                        isDone
+                          ? 'bg-emerald-500 text-white'
+                          : isSelected
+                          ? 'bg-white/15 text-teal-200'
+                          : 'bg-slate-100 text-slate-500'
+                      }`}
+                    >
+                      {isDone ? '✓' : `${spAudited}/${spTotal}`}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Switch compacto Mesa / Lista cuando NO hay múltiples caras */}
+          {!isPosmActive && !hasMultipleCaras && (
+            <div className="bg-white border border-slate-200 p-0.5 rounded-xl flex text-[11px] font-bold shadow-2xs shrink-0">
               <button
-                key={space}
-                onClick={() => {
-                  setActiveSpace(space);
-                  const newPositions = getPositionsForSpace(store.tipoEspacioId, space, store);
-                  if (newPositions.length > 0) setSelectedPos(newPositions[0]);
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 shrink-0 ${
-                  isSelected
-                    ? 'bg-[#104a60] text-white shadow-xs ring-2 ring-[#009ca6]/40'
-                    : 'bg-white text-slate-600 hover:bg-slate-200/70 border border-slate-200'
+                onClick={() => setViewMode('visual')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  viewMode === 'visual' ? 'bg-[#009ca6] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Layers className={`w-3.5 h-3.5 ${isSelected ? 'text-[#00c4cc]' : 'text-slate-400'}`} />
-                <span>{space}</span>
+                Mesa
               </button>
-            );
-          })}
+              <button
+                onClick={() => setViewMode('list')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  viewMode === 'list' ? 'bg-[#009ca6] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Lista
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Switch Visual / Lista — solo visible cuando NO estamos en POSM */}
-        {!isPosmActive && (
-          <div className="bg-white border border-slate-200 p-0.5 rounded-xl flex text-xs font-bold shadow-2xs shrink-0">
-            <button
-              onClick={() => setViewMode('visual')}
-              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                viewMode === 'visual' ? 'bg-[#009ca6] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Vista Mesa
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                viewMode === 'list' ? 'bg-[#009ca6] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Lista ({positions.length})
-            </button>
+        {/* Fila 2 (fuera de la foto!): Selector Cara 1 / Cara 2 con progreso + Switch Mesa / Lista */}
+        {!isPosmActive && hasMultipleCaras && (
+          <div className="flex items-center justify-between gap-2">
+            {(() => {
+              const c1Audited = cara1Positions.filter((p) => {
+                const st = getPosAuditState(p);
+                return st && st.estadoPosicion !== 'Pendiente';
+              }).length;
+              const c2Audited = cara2Positions.filter((p) => {
+                const st = getPosAuditState(p);
+                return st && st.estadoPosicion !== 'Pendiente';
+              }).length;
+              const c1Done = cara1Positions.length > 0 && c1Audited >= cara1Positions.length;
+              const c2Done = cara2Positions.length > 0 && c2Audited >= cara2Positions.length;
+
+              return (
+                <div className="bg-white border border-slate-200 p-0.5 rounded-xl flex items-center gap-0.5 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCara('Cara 1');
+                      setViewMode('visual');
+                      const firstC1 = cara1Positions[0];
+                      if (firstC1 && selectedPos?.cara !== 'Cara 1') {
+                        setSelectedPos(firstC1);
+                      }
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                      selectedCara === 'Cara 1' && viewMode === 'visual'
+                        ? 'bg-[#009ca6] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>Cara 1</span>
+                    <span className={`text-[10px] font-bold px-1 rounded ${
+                      c1Done ? 'bg-emerald-500 text-white' : selectedCara === 'Cara 1' && viewMode === 'visual' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                    }`}>
+                      {c1Done ? '✓' : `${c1Audited}/${cara1Positions.length}`}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCara('Cara 2');
+                      setViewMode('visual');
+                      const firstC2 = cara2Positions[0];
+                      if (firstC2 && selectedPos?.cara !== 'Cara 2') {
+                        setSelectedPos(firstC2);
+                      }
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                      selectedCara === 'Cara 2' && viewMode === 'visual'
+                        ? 'bg-[#009ca6] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>Cara 2</span>
+                    <span className={`text-[10px] font-bold px-1 rounded ${
+                      c2Done ? 'bg-emerald-500 text-white' : selectedCara === 'Cara 2' && viewMode === 'visual' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                    }`}>
+                      {c2Done ? '✓' : `${c2Audited}/${cara2Positions.length}`}
+                    </span>
+                  </button>
+                </div>
+              );
+            })()}
+
+            <div className="bg-white border border-slate-200 p-0.5 rounded-xl flex text-[11px] font-bold shadow-2xs shrink-0">
+              <button
+                onClick={() => setViewMode('visual')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  viewMode === 'visual' ? 'bg-[#104a60] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Mesa
+              </button>
+              <button
+                onClick={() => setViewMode('list')}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  viewMode === 'list' ? 'bg-[#104a60] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Lista
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -823,121 +954,13 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
             )
           ) : viewMode === 'visual' ? (
             <div 
-              className="relative w-full lg:h-full flex items-center justify-center overflow-hidden transition-colors duration-300"
+              className="relative w-full lg:h-full flex items-center justify-center overflow-hidden transition-colors duration-300 touch-pan-x touch-pan-y"
               style={{ backgroundColor: containerBgColor }}
+              onTouchStart={handleCanvasTouchStart}
+              onTouchMove={handleCanvasTouchMove}
+              onTouchEnd={handleCanvasTouchEnd}
             >
-              {/* HEADER FLOTANTE: Selector Cara 1 / Cara 2 y Badges POSM */}
-              <div className="absolute top-3 left-3 right-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
-                
-                {/* Selector Cara 1 / Cara 2 en mesas unificadas */}
-                {hasMultipleCaras ? (
-                  <div className="bg-slate-950/85 backdrop-blur-md p-1 rounded-2xl border border-white/10 shadow-xl flex items-center gap-1 pointer-events-auto">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedCara('Cara 1');
-                        const firstC1 = cara1Positions[0];
-                        if (firstC1 && selectedPos?.cara !== 'Cara 1') {
-                          setSelectedPos(firstC1);
-                        }
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
-                        selectedCara === 'Cara 1'
-                          ? 'bg-gradient-to-r from-[#009ca6] to-[#00b4bf] text-white shadow-md'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      <span>Cara 1</span>
-                      <span className="text-[10px] opacity-80 font-mono">
-                        (P{String(cara1Positions[0]?.posicionNumero || 1).padStart(2, '0')}-P{String(cara1Positions[cara1Positions.length - 1]?.posicionNumero || 12).padStart(2, '0')})
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedCara('Cara 2');
-                        const firstC2 = cara2Positions[0];
-                        if (firstC2 && selectedPos?.cara !== 'Cara 2') {
-                          setSelectedPos(firstC2);
-                        }
-                      }}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer flex items-center gap-1.5 ${
-                        selectedCara === 'Cara 2'
-                          ? 'bg-gradient-to-r from-[#009ca6] to-[#00b4bf] text-white shadow-md'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      <span>Cara 2</span>
-                      <span className="text-[10px] opacity-80 font-mono">
-                        (P{String(cara2Positions[0]?.posicionNumero || 13).padStart(2, '0')}-P{String(cara2Positions[cara2Positions.length - 1]?.posicionNumero || 22).padStart(2, '0')})
-                      </span>
-                    </button>
-                  </div>
-                ) : <div />}
-
-                <div className="flex items-center gap-2 pointer-events-auto">
-                  {/* Badge Flotante de Top Table si la mesa dispone de él */}
-                  {relevantTopTable && (
-                    <div className="bg-slate-950/85 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border border-teal-500/30 shadow-xl text-white flex items-center gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-[9px] font-black uppercase tracking-wider bg-[#ff6900] text-white px-2 py-0.5 rounded shadow-sm shrink-0">
-                          Top Table {isCara2Active ? 'Cara B' : 'Cara A'}
-                        </span>
-                        <span className="text-xs font-bold text-teal-200 truncate hidden sm:inline">
-                          {relevantTopTable.campanaOficial}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setInspectingPosmItem(relevantTopTable)}
-                        className="px-2.5 py-1 rounded-lg bg-[#009ca6] hover:bg-[#008992] text-white text-[11px] font-black transition cursor-pointer flex items-center gap-1 shrink-0 shadow-sm"
-                      >
-                        <span>{posmStates[relevantTopTable.id]?.estadoVisual || 'Auditar'}</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Badge Flotante de Lona / Minilona de MiniWall si estamos en MINIWALL */}
-                  {isMiniWallActive && relevantMiniwallPosm && (
-                    <div className="bg-slate-950/85 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border border-teal-500/30 shadow-xl text-white flex items-center gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-[9px] font-black uppercase tracking-wider bg-[#ff6900] text-white px-2 py-0.5 rounded shadow-sm shrink-0">
-                          {isDiagonalMar ? 'Minilona' : 'Lona MiniWall'}
-                        </span>
-                        <span className="text-xs font-bold text-teal-200 truncate hidden sm:inline">
-                          {relevantMiniwallPosm.campanaOficial}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        {posmStates[relevantMiniwallPosm.id]?.estadoVisual && (
-                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                            posmStates[relevantMiniwallPosm.id]?.estadoVisual === 'OK'
-                              ? 'bg-emerald-500 text-white'
-                              : 'bg-rose-500 text-white'
-                          }`}>
-                            {posmStates[relevantMiniwallPosm.id]?.estadoVisual}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setInspectingPosmItem(relevantMiniwallPosm)}
-                          className="px-2.5 py-1 rounded-lg bg-[#009ca6] hover:bg-[#008992] text-white text-[11px] font-black transition cursor-pointer flex items-center gap-1 shadow-sm"
-                        >
-                          <span>
-                            {posmStates[relevantMiniwallPosm.id]?.estadoVisual
-                              ? (isDiagonalMar ? 'Editar Minilona' : 'Editar Lona')
-                              : (isDiagonalMar ? 'Auditar Minilona' : 'Auditar Lona')}
-                          </span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-              {/* Imagen Real de la Mesa Oficial que se adapta al formato sin márgenes negros */}
+              {/* Imagen Real de la Mesa Oficial 100% limpia y sin barras flotantes encima */}
               <div 
                 className="relative w-full lg:h-full flex items-center justify-center transition-transform duration-200 ease-out"
                 style={{ transform: `scale(${zoomLevel})` }}
@@ -1058,29 +1081,40 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
               </div>
             </div>
 
-              {/* Controles de Zoom en el canvas */}
-              <div className="absolute bottom-2.5 left-2.5 sm:bottom-3 sm:left-3 bg-black/70 backdrop-blur-md border border-white/10 rounded-xl p-1 flex items-center gap-1 z-20 text-white text-xs shadow-lg">
+              {/* Controles de Zoom discretos: en móvil solo aparece botón reset al hacer pinch-to-zoom; en PC barra completa */}
+              {zoomLevel !== 1 && (
                 <button
-                  onClick={() => setZoomLevel(prev => Math.max(0.8, prev - 0.1))}
-                  className="p-1 sm:p-1.5 hover:bg-white/20 rounded-lg cursor-pointer"
+                  type="button"
+                  onClick={() => setZoomLevel(1)}
+                  className="sm:hidden absolute bottom-2 right-2 bg-black/75 backdrop-blur-md border border-white/15 rounded-xl px-2.5 py-1 flex items-center gap-1.5 z-20 text-white text-[10px] font-bold shadow-lg cursor-pointer"
+                  title="Restablecer zoom"
+                >
+                  <span className="font-mono">{Math.round(zoomLevel * 100)}%</span>
+                  <RotateCcw className="w-3 h-3 text-teal-300" />
+                </button>
+              )}
+              <div className="hidden sm:flex absolute bottom-3 left-3 bg-black/70 backdrop-blur-md border border-white/10 rounded-xl p-1 items-center gap-1 z-20 text-white text-xs shadow-lg">
+                <button
+                  onClick={() => setZoomLevel(prev => Math.max(0.85, Number((prev - 0.15).toFixed(2))))}
+                  className="p-1.5 hover:bg-white/20 rounded-lg cursor-pointer"
                   title="Reducir zoom"
                 >
-                  <ZoomOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <ZoomOut className="w-4 h-4" />
                 </button>
                 <span className="font-mono text-[10px] px-1">{Math.round(zoomLevel * 100)}%</span>
                 <button
-                  onClick={() => setZoomLevel(prev => Math.min(1.5, prev + 0.1))}
-                  className="p-1 sm:p-1.5 hover:bg-white/20 rounded-lg cursor-pointer"
+                  onClick={() => setZoomLevel(prev => Math.min(2.0, Number((prev + 0.15).toFixed(2))))}
+                  className="p-1.5 hover:bg-white/20 rounded-lg cursor-pointer"
                   title="Aumentar zoom"
                 >
-                  <ZoomIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <ZoomIn className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setZoomLevel(1)}
-                  className="p-1 sm:p-1.5 hover:bg-white/20 rounded-lg cursor-pointer text-teal-300"
+                  className="p-1.5 hover:bg-white/20 rounded-lg cursor-pointer text-teal-300"
                   title="Restablecer zoom"
                 >
-                  <RotateCcw className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  <RotateCcw className="w-3.5 h-3.5" />
                 </button>
               </div>
 
@@ -1143,7 +1177,7 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
         </div>
 
         {/* COLUMNA LATERAL (PC) / INFERIOR (SMARTPHONE): INSPECTOR Y CONTROL */}
-        <div className="lg:col-span-5 xl:col-span-4 p-4 sm:p-6 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-5 xl:col-span-4 p-3 sm:p-5 bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col justify-between space-y-3">
           
           {isColumnaActive ? (
             <div className="space-y-4">
@@ -1448,80 +1482,54 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
               })}
             </div>
 
-            {/* Ficha de detalle del puesto seleccionado */}
+            {/* Ficha compacta de detalle del puesto seleccionado (cabe completa en móvil sin scroll) */}
             {selectedPos && (
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-xs">
-                {/* Header del dispositivo */}
-                <div className="flex items-start gap-3">
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white border border-slate-200/80 flex items-center justify-center p-2 shrink-0 shadow-2xs">
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-xs">
+                {/* Header compacto del dispositivo */}
+                <div className="flex items-center gap-2.5">
+                  <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center p-2 shrink-0 shadow-2xs">
                     {selectedPos.categoria === 'Wearable' ? (
-                      <Watch className="w-6 h-6 text-[#104a60]" />
+                      <Watch className="w-5 h-5 text-[#104a60]" />
                     ) : selectedPos.categoria === 'Audio' ? (
-                      <Headphones className="w-6 h-6 text-[#104a60]" />
+                      <Headphones className="w-5 h-5 text-[#104a60]" />
                     ) : selectedPos.categoria === 'Tablet' ? (
-                      <Tablet className="w-6 h-6 text-[#104a60]" />
+                      <Tablet className="w-5 h-5 text-[#104a60]" />
                     ) : (
-                      <Smartphone className="w-6 h-6 sm:w-7 sm:h-7 text-[#104a60]" />
+                      <Smartphone className="w-5 h-5 sm:w-6 sm:h-6 text-[#104a60]" />
                     )}
                   </div>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-mono text-xs font-black text-white bg-[#104a60] px-1.5 py-0.5 rounded">
-                        Puesto {String(selectedPos.posicionNumero).padStart(2, '0')}
+                      <span className="font-mono text-[11px] font-black text-white bg-[#104a60] px-1.5 py-0.5 rounded">
+                        P{String(selectedPos.posicionNumero).padStart(2, '0')}
                       </span>
-                      {/* Etiqueta de sector para Cara 1 */}
-                      {positions.length === 12 && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200/80 text-slate-700">
-                          {selectedPos.posicionNumero <= 6 
-                            ? 'Sector Izquierda (6)' 
-                            : selectedPos.posicionNumero <= 9 
-                              ? 'Sector Centro (3)' 
-                              : 'Sector Derecha (3)'}
-                        </span>
-                      )}
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#ff6900]">
-                        Xiaomi
+                      <span className={`text-[10px] font-black px-1.5 py-0.5 rounded ${selectedPos.esDummy ? 'bg-amber-100 text-amber-800' : 'bg-teal-100 text-teal-800'}`}>
+                        {selectedPos.esDummy ? 'Maqueta' : 'LDU'}
+                      </span>
+                      <span className="text-[10px] font-semibold text-slate-500">
+                        {selectedPos.categoria}
+                      </span>
+                      <span className="ml-auto">
+                        {isPosOk ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" /> OK
+                          </span>
+                        ) : isPosIncident ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-black text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded-md">
+                            <AlertTriangle className="w-3 h-3 text-rose-600" /> Incidencia
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md">
+                            <Clock className="w-3 h-3 text-amber-600" /> Pendiente
+                          </span>
+                        )}
                       </span>
                     </div>
-                    <h3 className="text-sm sm:text-base font-black text-slate-900 mt-1 leading-snug">
+                    <h3 className="text-sm sm:text-base font-black text-slate-900 mt-0.5 leading-snug truncate">
                       {selectedPos.modeloOficial}
                     </h3>
                   </div>
-                </div>
-
-                {/* Especificaciones requeridas */}
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200/60 text-xs">
-                  <div className="p-2 bg-white rounded-xl border border-slate-100">
-                    <span className="block text-[10px] text-slate-400 font-medium">Categoría</span>
-                    <span className="font-bold text-slate-800">{selectedPos.categoria}</span>
-                  </div>
-                  <div className="p-2 bg-white rounded-xl border border-slate-100">
-                    <span className="block text-[10px] text-slate-400 font-medium">Tipo Terminal</span>
-                    <span className={`font-black text-xs ${selectedPos.esDummy ? 'text-amber-700' : 'text-teal-700'}`}>
-                      {selectedPos.esDummy ? 'Maqueta' : 'LDU'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Estado de auditoría de este puesto */}
-                <div className="p-2 rounded-xl flex items-center justify-between text-xs font-bold border">
-                  {isPosOk ? (
-                    <div className="flex items-center gap-2 text-emerald-700 bg-emerald-50 border-emerald-200 w-full p-1 rounded-lg">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <span>Auditado y Validado OK</span>
-                    </div>
-                  ) : isPosIncident ? (
-                    <div className="flex items-center gap-2 text-rose-700 bg-rose-50 border-rose-200 w-full p-1 rounded-lg">
-                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                      <span>Incidencia registrada</span>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-2 text-amber-700 bg-amber-50 border-amber-200 w-full p-1 rounded-lg">
-                      <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                      <span>Pendiente de auditar</span>
-                    </div>
-                  )}
                 </div>
 
                 {/* IMEI / S/N Registrado en la posición */}

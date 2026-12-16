@@ -38,6 +38,7 @@ interface AuditSummaryScreenProps {
   store: StoreCenter;
   currentUser: UserProfile;
   auditStates: Record<string, PositionAuditState>;
+  onJumpToSpace?: (space: string) => void;
   onFinishComplete: () => void;
   onBack: () => void;
 }
@@ -48,6 +49,7 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
   store,
   currentUser,
   auditStates,
+  onJumpToSpace,
   onFinishComplete,
   onBack
 }) => {
@@ -111,6 +113,27 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
       };
     });
   }, [allStorePositions, auditStates, auditedList, currentUser.nombre]);
+
+  // Desglose ejecutivo por espacio / mesa (para revisión rápida y salto directo antes de enviar)
+  const spaceBreakdown = useMemo(() => {
+    const groups: Record<string, { label: string; targetSpace: string; total: number; ok: number; inc: number; pending: number }> = {};
+    fullStorePositionsList.forEach((p) => {
+      const rawMesa = (p.mesaId || 'MESA 1').toUpperCase();
+      let groupKey = p.mesaId || 'MESA 1';
+      if (rawMesa.includes('MESA 1')) groupKey = 'MESA 1';
+      else if (rawMesa.includes('MESA 2')) groupKey = 'MESA 2';
+      else if (rawMesa.includes('MESA 3')) groupKey = 'MESA 3';
+
+      if (!groups[groupKey]) {
+        groups[groupKey] = { label: groupKey, targetSpace: groupKey, total: 0, ok: 0, inc: 0, pending: 0 };
+      }
+      groups[groupKey].total += 1;
+      if (p.estadoPosicion === 'OK') groups[groupKey].ok += 1;
+      else if (p.estadoPosicion === 'Incidencia') groups[groupKey].inc += 1;
+      else groups[groupKey].pending += 1;
+    });
+    return Object.values(groups);
+  }, [fullStorePositionsList]);
 
   // Desglose de posiciones por categoría según el planograma real de la tienda
   const categoryBreakdown = useMemo(() => {
@@ -431,6 +454,70 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Desglose Ejecutivo por Espacio / Mesa con salto directo en 1 toque */}
+            {spaceBreakdown.length > 0 && (
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#009ca6]" />
+                    <h4 className="text-xs sm:text-sm font-black text-slate-900">
+                      Desglose por Espacio / Mesa
+                    </h4>
+                  </div>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    Toca un espacio para revisar
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {spaceBreakdown.map((sp) => {
+                    const audited = sp.ok + sp.inc;
+                    const pct = sp.total > 0 ? Math.round((audited / sp.total) * 100) : 0;
+                    const isComplete = sp.pending === 0;
+                    return (
+                      <button
+                        key={sp.label}
+                        type="button"
+                        onClick={() => (onJumpToSpace ? onJumpToSpace(sp.targetSpace) : onBack())}
+                        className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-[#009ca6] bg-slate-50/70 hover:bg-teal-50/30 transition cursor-pointer space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-black text-slate-800">{sp.label}</span>
+                          <div className="flex items-center gap-1.5 text-[10px] font-black">
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {sp.ok} OK
+                            </span>
+                            {sp.inc > 0 && (
+                              <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                                {sp.inc} Inc.
+                              </span>
+                            )}
+                            {sp.pending > 0 ? (
+                              <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                                {sp.pending} Pend.
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white">
+                                100%
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              isComplete ? 'bg-emerald-500' : 'bg-[#009ca6]'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Bloque de Cumplimiento POSM & Extravisibilidad */}
             {storePosmItems.length > 0 && (
@@ -845,6 +932,70 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* Desglose Ejecutivo por Espacio / Mesa con salto directo en 1 toque */}
+            {spaceBreakdown.length > 0 && (
+              <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#009ca6]" />
+                    <h4 className="text-xs sm:text-sm font-black text-slate-900">
+                      Desglose por Espacio / Mesa
+                    </h4>
+                  </div>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    Toca un espacio para revisar
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  {spaceBreakdown.map((sp) => {
+                    const audited = sp.ok + sp.inc;
+                    const pct = sp.total > 0 ? Math.round((audited / sp.total) * 100) : 0;
+                    const isComplete = sp.pending === 0;
+                    return (
+                      <button
+                        key={sp.label}
+                        type="button"
+                        onClick={() => (onJumpToSpace ? onJumpToSpace(sp.targetSpace) : onBack())}
+                        className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-[#009ca6] bg-slate-50/70 hover:bg-teal-50/30 transition cursor-pointer space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-black text-slate-800">{sp.label}</span>
+                          <div className="flex items-center gap-1.5 text-[10px] font-black">
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {sp.ok} OK
+                            </span>
+                            {sp.inc > 0 && (
+                              <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                                {sp.inc} Inc.
+                              </span>
+                            )}
+                            {sp.pending > 0 ? (
+                              <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                                {sp.pending} Pend.
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white">
+                                100%
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              isComplete ? 'bg-emerald-500' : 'bg-[#009ca6]'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Bloque de Cumplimiento POSM & Extravisibilidad */}
             {storePosmItems.length > 0 && (
