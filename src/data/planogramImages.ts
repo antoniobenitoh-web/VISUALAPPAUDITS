@@ -57,6 +57,8 @@ export const PLANOGRAM_IMAGES = {
   // Media Girona (Table 3 con Top Table en Mesa 1)
   mmGironaM1C1: './images/tables/mm_girona_m1_c1.jpg',
   mmGironaM1C2: './images/tables/mm_girona_m1_c2.jpg',
+  // Media Parets & ECI Meridiana (Table 1 Con Clip + Top Table, izq -> der)
+  mmParetsM1C1: './images/tables/mm_parets_m1_c1.jpg',
   // Base / genéricos
   table2Mesa1Cara1: './images/tables/table2_mesa1_cara1_xiaomi18_render.jpg',
   table2Mesa1Cara1Xiaomi18: './images/tables/table2_mesa1_cara1_xiaomi18_render.jpg',
@@ -147,9 +149,9 @@ export const getStoreSpecificPlanogramImage = (
     case 'MIESP00037': // Media Girona 2 (reutiliza Esplugues)
       if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmEspluguesM1C2 : PLANOGRAM_IMAGES.mmEspluguesM1C1;
       return null;
-    case 'MIESD00178': // Media Parets (Table 1 Con Clip izq -> der: reutiliza render 3D de Cornellà en C1 + Esplugues en C2)
-    case 'MIESD00113': // ECI Meridiana (Table 1 Con Clip izq -> der: reutiliza render 3D de Cornellà en C1 + Esplugues en C2)
-      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmEspluguesM1C2 : PLANOGRAM_IMAGES.eciCornellaM1C1;
+    case 'MIESD00178': // Media Parets (Table 1 Con Clip + Top Table izq -> der)
+    case 'MIESD00113': // ECI Meridiana (Table 1 Con Clip + Top Table izq -> der, reutiliza Parets)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmEspluguesM1C2 : PLANOGRAM_IMAGES.mmParetsM1C1;
       return null;
     case 'MIESD00203': // Media Zaragoza (Gran Casa · Table 2 Sin Clip + Top Table, izq -> der)
     case 'MIESP03781': // Media Sabadell (reutiliza Media Zaragoza Gran Casa)
