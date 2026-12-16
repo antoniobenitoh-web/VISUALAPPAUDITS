@@ -61,10 +61,10 @@ export const X18_STORE_CAMPAIGN_CONFIG: Record<string, X18StoreCampaignConfig> =
     posmColumnaCara1: false,
     posmTopTableCara1: true,
     hasXiaomiClip: false,
-    x18ProLdu: 0,
-    x18ProMaxLdu: 0,
-    x18ProDummy: 2,
-    x18ProMaxDummy: 2
+    x18ProLdu: 1,
+    x18ProMaxLdu: 1,
+    x18ProDummy: 1,
+    x18ProMaxDummy: 1
   },
   MIESD00174: {
     storeId: 'MIESD00174',
@@ -904,12 +904,13 @@ export const getImplantationPositionSpecsForStore = (
     ];
   }
 
-  // Media Gavà (MIESO00033), Media Esplugues (MIESO00034), Media Sant Antoni (MIESD00575),
-  // Media Diagonal Digital 1 (MIESO00036) y Media Girona 2 (MIESP00037)
+  // Media Gavà (MIESO00033), Media Esplugues (MIESO00034), Media Badalona (MIESP00034),
+  // Media Sant Antoni (MIESD00575), Media Diagonal Digital 1 (MIESO00036) y Media Girona 2 (MIESP00037)
   // Table 1 SIN Clip calibrados a sus renders 3D
   if (
     storeIdUpper === 'MIESO00033' ||
     storeIdUpper === 'MIESO00034' ||
+    storeIdUpper === 'MIESP00034' ||
     storeIdUpper === 'MIESD00575' ||
     storeIdUpper === 'MIESO00036' ||
     storeIdUpper === 'MIESP00037'

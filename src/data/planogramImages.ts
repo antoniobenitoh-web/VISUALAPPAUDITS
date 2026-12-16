@@ -144,6 +144,7 @@ export const getStoreSpecificPlanogramImage = (
       if (isMiniwall) return PLANOGRAM_IMAGES.eciZgzMiniwall;
       return null;
     case 'MIESO00034': // Media Esplugues (Table 1 Sin Clip + Top Table, izq -> der)
+    case 'MIESP00034': // Media Badalona (mismas imágenes y planograma que Media Esplugues)
     case 'MIESD00575': // Media Sant Antoni (reutiliza Esplugues)
     case 'MIESO00036': // Media Diagonal Digital 1 (exactamente igual que Sant Antoni / Esplugues)
     case 'MIESP00037': // Media Girona 2 (reutiliza Esplugues)
