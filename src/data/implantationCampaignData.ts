@@ -61,10 +61,10 @@ export const X18_STORE_CAMPAIGN_CONFIG: Record<string, X18StoreCampaignConfig> =
     posmColumnaCara1: false,
     posmTopTableCara1: true,
     hasXiaomiClip: false,
-    x18ProLdu: 1,
-    x18ProMaxLdu: 1,
-    x18ProDummy: 1,
-    x18ProMaxDummy: 1
+    x18ProLdu: 0,
+    x18ProMaxLdu: 0,
+    x18ProDummy: 2,
+    x18ProMaxDummy: 2
   },
   MIESD00174: {
     storeId: 'MIESD00174',
