@@ -143,12 +143,13 @@ export const getStoreSpecificPlanogramImage = (
       return null;
     case 'MIESO00034': // Media Esplugues (Table 1 Sin Clip + Top Table, izq -> der)
     case 'MIESD00575': // Media Sant Antoni (reutiliza Esplugues)
+    case 'MIESO00036': // Media Diagonal Digital 1 (exactamente igual que Sant Antoni / Esplugues)
     case 'MIESP00037': // Media Girona 2 (reutiliza Esplugues)
       if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmEspluguesM1C2 : PLANOGRAM_IMAGES.mmEspluguesM1C1;
       return null;
-    case 'MIESD00178': // Media Parets (Table 1 Con Clip + Top Table, izq -> der)
-    case 'MIESD00113': // ECI Meridiana (Table 1 Con Clip + Top Table, izq -> der)
-      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmEspluguesM1C2 : PLANOGRAM_IMAGES.mesa1Cara1T1X18WithClip;
+    case 'MIESD00178': // Media Parets (Table 1 Con Clip izq -> der: reutiliza render 3D de Cornellà en C1 + Esplugues en C2)
+    case 'MIESD00113': // ECI Meridiana (Table 1 Con Clip izq -> der: reutiliza render 3D de Cornellà en C1 + Esplugues en C2)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmEspluguesM1C2 : PLANOGRAM_IMAGES.eciCornellaM1C1;
       return null;
     case 'MIESD00203': // Media Zaragoza (Gran Casa · Table 2 Sin Clip + Top Table, izq -> der)
     case 'MIESP03781': // Media Sabadell (reutiliza Media Zaragoza Gran Casa)

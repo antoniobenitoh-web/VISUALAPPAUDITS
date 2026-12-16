@@ -1318,39 +1318,39 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     },
     {
       "pos": 13,
-      "device": "Redmi 17 4G",
-      "dummy": false,
-      "category": "Smartphone"
-    },
-    {
-      "pos": 14,
       "device": "Redmi Pad 2",
       "dummy": false,
       "category": "Tablet"
     },
     {
-      "pos": 15,
-      "device": "Redmi 17 5G",
+      "pos": 14,
+      "device": "Redmi 17 4G",
       "dummy": false,
       "category": "Smartphone"
     },
     {
-      "pos": 16,
+      "pos": 15,
       "device": "Redmi Pad 2 Pro",
       "dummy": false,
       "category": "Tablet"
     },
     {
-      "pos": 17,
-      "device": "Redmi Note 17 5G Purple",
+      "pos": 16,
+      "device": "Redmi 17 5G",
       "dummy": false,
       "category": "Smartphone"
     },
     {
-      "pos": 18,
+      "pos": 17,
       "device": "Xiaomi Pad 8",
       "dummy": false,
       "category": "Tablet"
+    },
+    {
+      "pos": 18,
+      "device": "Redmi Note 17 5G Purple",
+      "dummy": false,
+      "category": "Smartphone"
     },
     {
       "pos": 19,
@@ -1361,7 +1361,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     {
       "pos": 20,
       "device": "Redmi Note 17 Pro 5G Purple",
-      "dummy": false,
+      "dummy": true,
       "category": "Smartphone"
     },
     {
@@ -3395,10 +3395,10 @@ export const getPositionsForSpace = (
   // Coordenadas y dispositivos calibrados para Table 2 Mesa 2 Cara B (Cara 2) estándar - 11 puestos en orden requerido:
   // 10, 11, 7, 8, 9, 4, 5, 6, 1, 2, 3
   const TABLE2_MESA2_CARA2_ITEMS = [
-    { pos: 10, device: 'Redmi Pad 2 SE 9.7"', dummy: false, category: 'Tablet' as ProductCategory, pinX: 12.9, pinY: 58.5 },
+    { pos: 10, device: 'Redmi Pad 2 9.7"', dummy: false, category: 'Tablet' as ProductCategory, pinX: 12.9, pinY: 58.5 },
     { pos: 11, device: 'Redmi 17 4G Green', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 21.7, pinY: 58.5 },
-    { pos: 7,  device: 'Redmi 17 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 34.2, pinY: 58.5 },
-    { pos: 8,  device: 'Redmi 17 5G Blue', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 38.8, pinY: 58.5 },
+    { pos: 7,  device: 'Redmi Note 17 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 34.2, pinY: 58.5 },
+    { pos: 8,  device: 'Redmi Note 17 5G Sky Teal', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 38.8, pinY: 58.5 },
     { pos: 9,  device: 'Redmi Watch 6 Lite', dummy: false, category: 'Wearable' as ProductCategory, pinX: 43.5, pinY: 58.5 },
     { pos: 4,  device: 'Redmi Note 17 Pro 5G Blue', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 55.7, pinY: 58.5 },
     { pos: 5,  device: 'Redmi Note 17 Pro 5G Purple', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 60.5, pinY: 58.5 },
@@ -3411,9 +3411,9 @@ export const getPositionsForSpace = (
   // Coordenadas y dispositivos calibrados para Table 2 Mesa 2 Cara B (Cara 2) CON Pad 8 Pro - 11 puestos calibrados:
   const TABLE2_MESA2_PAD8PRO_CARA2_ITEMS = [
     { pos: 10, device: 'Redmi 17 4G Green', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 17.0, pinY: 53.5 },
-    { pos: 11, device: 'Redmi Pad 2 SE 9.7"', dummy: false, category: 'Tablet' as ProductCategory, pinX: 26.5, pinY: 53.5 },
-    { pos: 7,  device: 'Redmi 17 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 36.0, pinY: 53.5 },
-    { pos: 8,  device: 'Redmi 17 5G Blue', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 41.5, pinY: 53.5 },
+    { pos: 11, device: 'Redmi Pad 2 9.7"', dummy: false, category: 'Tablet' as ProductCategory, pinX: 26.5, pinY: 53.5 },
+    { pos: 7,  device: 'Redmi Note 17 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 36.0, pinY: 53.5 },
+    { pos: 8,  device: 'Redmi Note 17 5G Sky Teal', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 41.5, pinY: 53.5 },
     { pos: 9,  device: 'Redmi Watch 6 Lite', dummy: false, category: 'Wearable' as ProductCategory, pinX: 45.7, pinY: 53.5 },
     { pos: 4,  device: 'Redmi Note 17 Pro 5G Blue', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 55.5, pinY: 53.5 },
     { pos: 5,  device: 'Redmi Note 17 Pro 5G Purple', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 60.0, pinY: 53.5 },
@@ -3489,7 +3489,7 @@ export const getPositionsForSpace = (
         { device: 'Redmi Note 17 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 36.4, pinY: 49.0 },
         { device: 'Redmi Buds 8', dummy: true, category: 'Audio' as ProductCategory, pinX: 27.4, pinY: 49.0 },
         { device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 22.6, pinY: 49.0 },
-        { device: 'Redmi Note 17 Pro 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 18.0, pinY: 49.0 },
+        { device: 'Redmi Note 17 Pro 5G Purple', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 18.0, pinY: 49.0 },
         { device: 'Redmi Note 17 Pro 5G Blue', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 13.4, pinY: 49.0 }
       ];
       pCara2Post = t1InvC2.map((item, index) => {
@@ -3583,22 +3583,9 @@ export const getPositionsForSpace = (
       }));
     } else {
       const isTable2Format = tipoEspacioId.includes('Table 2');
-      let c2RawItems = isTable2Format
+      const c2RawItems = isTable2Format
         ? TABLE2_MESA1_CARA2_ITEMS
         : (items.length >= 22 ? items.slice(12, 22) : items.slice(Math.floor(items.length / 2)));
-
-      // En tiendas que usan el render Cara 2 de Esplugues (Esplugues, Sant Antoni, Girona 2, Parets, ECI Meridiana),
-      // las 2 primeras posiciones de Cara 2 están invertidas en el render (Redmi Pad 2 antes que Redmi 17 4G)
-      if (
-        (storeIdUpper === 'MIESO00034' ||
-          storeIdUpper === 'MIESD00575' ||
-          storeIdUpper === 'MIESP00037' ||
-          storeIdUpper === 'MIESD00178' ||
-          storeIdUpper === 'MIESD00113') &&
-        c2RawItems.length >= 2
-      ) {
-        c2RawItems = [c2RawItems[1], c2RawItems[0], ...c2RawItems.slice(2)];
-      }
 
       const startCara2Pos = pCara1Post.length + 1;
       pCara2Post = c2RawItems.map((item, index) => {
@@ -3736,10 +3723,10 @@ export const getPositionsForSpace = (
     ];
     const MIRRORED_M2_C2_ITEMS = [
       { pos: 1, device: 'Redmi 17 4G Green', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 85.2, pinY: 49.0 },
-      { pos: 2, device: 'Redmi Pad 2 SE 9.7"', dummy: false, category: 'Tablet' as ProductCategory, pinX: 76.8, pinY: 49.0 },
+      { pos: 2, device: 'Redmi Pad 2 9.7"', dummy: false, category: 'Tablet' as ProductCategory, pinX: 76.8, pinY: 49.0 },
       { pos: 3, device: 'Redmi Watch 6 Lite', dummy: false, category: 'Wearable' as ProductCategory, pinX: 64.4, pinY: 49.0 },
-      { pos: 4, device: 'Redmi 17 5G Blue', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 59.7, pinY: 49.0 },
-      { pos: 5, device: 'Redmi 17 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 55.1, pinY: 49.0 },
+      { pos: 4, device: 'Redmi Note 17 5G Sky Teal', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 59.7, pinY: 49.0 },
+      { pos: 5, device: 'Redmi Note 17 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 55.1, pinY: 49.0 },
       { pos: 6, device: 'Redmi Watch 6 Active', dummy: false, category: 'Wearable' as ProductCategory, pinX: 44.0, pinY: 49.0 },
       { pos: 7, device: 'Redmi Note 17 Pro 5G Purple', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 39.3, pinY: 49.0 },
       { pos: 8, device: 'Redmi Note 17 Pro 5G Blue', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 34.7, pinY: 49.0 },
@@ -3788,8 +3775,8 @@ export const getPositionsForSpace = (
     ];
     const DIAGMAR_M2_C2_ITEMS = [
       { pos: 1, device: 'Redmi 15C Black', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 18.2, pinY: 49.0 },
-      { pos: 2, device: 'Redmi Buds 8 Pro', dummy: true, category: 'Audio' as ProductCategory, pinX: 23.0, pinY: 49.0 },
-      { pos: 3, device: 'Redmi Buds 8', dummy: true, category: 'Audio' as ProductCategory, pinX: 27.0, pinY: 49.0 },
+      { pos: 2, device: 'Redmi Buds 8', dummy: true, category: 'Audio' as ProductCategory, pinX: 23.0, pinY: 49.0 },
+      { pos: 3, device: 'Redmi Buds 8 Pro', dummy: true, category: 'Audio' as ProductCategory, pinX: 27.0, pinY: 49.0 },
       { pos: 4, device: 'Redmi 15C Black', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 39.2, pinY: 49.0 },
       { pos: 5, device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 43.8, pinY: 49.0 },
       { pos: 6, device: 'Redmi 17 4G Green', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 57.0, pinY: 49.0 },
@@ -3908,11 +3895,11 @@ export const getPositionsForSpace = (
         ];
     const DIAGMAR_M3_C2_ITEMS = [
       { pos: 1, device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 16.4, pinY: 49.0 },
-      { pos: 2, device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 21.0, pinY: 49.0 },
+      { pos: 2, device: 'Redmi Watch 6 Active', dummy: false, category: 'Wearable' as ProductCategory, pinX: 21.0, pinY: 49.0 },
       { pos: 3, device: 'Redmi Watch 6 Active', dummy: false, category: 'Wearable' as ProductCategory, pinX: 36.8, pinY: 49.0 },
       { pos: 4, device: 'Redmi Watch 6 Lite', dummy: false, category: 'Wearable' as ProductCategory, pinX: 41.4, pinY: 49.0 },
-      { pos: 5, device: 'Redmi Pad 2', dummy: false, category: 'Tablet' as ProductCategory, pinX: 59.8, pinY: 49.0 },
-      { pos: 6, device: 'Redmi Pad 2 SE 9.7"', dummy: false, category: 'Tablet' as ProductCategory, pinX: 79.8, pinY: 49.0 }
+      { pos: 5, device: 'Redmi Pad SE 8.7"', dummy: false, category: 'Tablet' as ProductCategory, pinX: 59.8, pinY: 49.0 },
+      { pos: 6, device: 'Redmi Pad 2', dummy: false, category: 'Tablet' as ProductCategory, pinX: 79.8, pinY: 49.0 }
     ];
 
     if (!isCara1 && !isCara2) {

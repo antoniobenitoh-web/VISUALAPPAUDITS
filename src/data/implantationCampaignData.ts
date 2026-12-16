@@ -84,17 +84,17 @@ export const X18_STORE_CAMPAIGN_CONFIG: Record<string, X18StoreCampaignConfig> =
   MIESO00036: {
     storeId: 'MIESO00036',
     storeName: 'Media Diagonal Digital 1',
-    active: false,
-    planogram: '',
+    active: true,
+    planogram: 'Table 1',
     posmWall: false,
     posmMiniWall: false,
     posmColumnaCara1: false,
-    posmTopTableCara1: false,
+    posmTopTableCara1: true,
     hasXiaomiClip: false,
     x18ProLdu: 0,
     x18ProMaxLdu: 0,
-    x18ProDummy: 0,
-    x18ProMaxDummy: 0
+    x18ProDummy: 2,
+    x18ProMaxDummy: 2
   },
   MIESS00026: {
     storeId: 'MIESS00026',
@@ -106,10 +106,10 @@ export const X18_STORE_CAMPAIGN_CONFIG: Record<string, X18StoreCampaignConfig> =
     posmColumnaCara1: false,
     posmTopTableCara1: false,
     hasXiaomiClip: true,
-    x18ProLdu: 1,
-    x18ProMaxLdu: 1,
-    x18ProDummy: 1,
-    x18ProMaxDummy: 1
+    x18ProLdu: 2,
+    x18ProMaxLdu: 2,
+    x18ProDummy: 0,
+    x18ProMaxDummy: 0
   },
   MIESD00175: {
     storeId: 'MIESD00175',
@@ -887,8 +887,8 @@ export const getImplantationPositionSpecsForStore = (
     ];
   }
 
-  // ECI Cornellà (MIESD00121) — Table 1 CON Clip calibrado a su render 3D
-  if (storeIdUpper === 'MIESD00121') {
+  // ECI Cornellà (MIESD00121), Media Parets (MIESD00178) y ECI Meridiana (MIESD00113) — Table 1 CON Clip calibrado al render 3D de Cornellà
+  if (storeIdUpper === 'MIESD00121' || storeIdUpper === 'MIESD00178' || storeIdUpper === 'MIESD00113') {
     return [
       { pos: 1, device: 'Xiaomi 18 Pro Max', color: p1Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy', dummy: p1Dummy, category: 'Smartphone', pinX: 17.2, pinY: 49.0, isNewInstall: true },
       { pos: 2, device: 'Xiaomi 18 Pro Max', color: p2Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy', dummy: p2Dummy, category: 'Smartphone', pinX: 23.6, pinY: 49.0, isNewInstall: true },
@@ -904,12 +904,14 @@ export const getImplantationPositionSpecsForStore = (
     ];
   }
 
-  // Media Gavà (MIESO00033), Media Esplugues (MIESO00034), Media Sant Antoni (MIESD00575) y Media Girona 2 (MIESP00037)
-  // Table 1 SIN Clip calibrados a sus renders 3D (Sant Antoni y Girona 2 reutilizan Esplugues)
+  // Media Gavà (MIESO00033), Media Esplugues (MIESO00034), Media Sant Antoni (MIESD00575),
+  // Media Diagonal Digital 1 (MIESO00036) y Media Girona 2 (MIESP00037)
+  // Table 1 SIN Clip calibrados a sus renders 3D
   if (
     storeIdUpper === 'MIESO00033' ||
     storeIdUpper === 'MIESO00034' ||
     storeIdUpper === 'MIESD00575' ||
+    storeIdUpper === 'MIESO00036' ||
     storeIdUpper === 'MIESP00037'
   ) {
     const xs = storeIdUpper === 'MIESO00033'
