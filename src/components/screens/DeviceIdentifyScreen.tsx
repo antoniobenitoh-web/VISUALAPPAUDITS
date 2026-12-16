@@ -164,6 +164,8 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [cameraZoom, setCameraZoom] = useState<number>(1);
+  const [zoomCaps, setZoomCaps] = useState<{ min: number; max: number } | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -197,6 +199,14 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
         audio: false
       });
       streamRef.current = stream;
+      setCameraZoom(1);
+      const track = stream.getVideoTracks()[0];
+      const caps = track && typeof track.getCapabilities === 'function' ? (track.getCapabilities() as any) : null;
+      if (caps && caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
+        setZoomCaps({ min: caps.zoom.min, max: caps.zoom.max });
+      } else {
+        setZoomCaps(null);
+      }
       setCameraActive(true);
       attachStreamToVideo(videoRef.current, stream);
     } catch (err: any) {
@@ -238,15 +248,41 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
     startCamera(nextMode);
   };
 
+  const applyCameraZoom = async (targetZoom: number) => {
+    setCameraZoom(targetZoom);
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (track && zoomCaps && typeof track.applyConstraints === 'function') {
+      const clamped = Math.max(zoomCaps.min, Math.min(zoomCaps.max, targetZoom));
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: clamped } as any] });
+      } catch {
+        // Fallback digital zoom handled by CSS transform + canvas crop
+      }
+    }
+  };
+
   const captureFromVideo = async () => {
     if (!videoRef.current) return;
     const video = videoRef.current;
+    const vw = video.videoWidth || 1280;
+    const vh = video.videoHeight || 720;
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 1280;
-    canvas.height = video.videoHeight || 720;
+    canvas.width = vw;
+    canvas.height = vh;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    // Si no hay zoom óptico nativo y el usuario eligió > 1x, recortar el centro proporcionalmente
+    const useDigitalCrop = !zoomCaps && cameraZoom > 1;
+    if (useDigitalCrop) {
+      const sw = vw / cameraZoom;
+      const sh = vh / cameraZoom;
+      const sx = (vw - sw) / 2;
+      const sy = (vh - sh) / 2;
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, vw, vh);
+    } else {
+      ctx.drawImage(video, 0, 0, vw, vh);
+    }
     const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
 
     try {
@@ -1276,161 +1312,97 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
         </div>
       )}
 
-      {/* 3. SUBPASO: FOTOGRAFÍA DE EVIDENCIA CON MARCO GUÍA */}
+      {/* 3. SUBPASO: FOTOGRAFÍA DE EVIDENCIA A PANTALLA COMPLETA (ESTILO NATIVO XIAOMI) */}
       {subStep === 'camera_photo' && (
-        <div className="flex-1 flex flex-col justify-between p-4 sm:p-6 bg-slate-950 text-white min-h-[580px]">
-          {/* Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-            <button
-              onClick={() => {
-                stopCamera();
-                setSubStep('identify');
-              }}
-              className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer transition"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <div className="text-center">
-              <h2 className="text-sm sm:text-base font-black text-white">Foto de Evidencia</h2>
-              <span className="text-[10px] text-teal-400 font-bold uppercase tracking-wider block">
-                Directriz Oficial Xiaomi
-              </span>
-            </div>
-            <div className="w-9 flex justify-end">
-              {tempCapturedPhoto ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTempCapturedPhoto(null);
-                    startCamera(facingMode);
-                  }}
-                  className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer"
-                  title="Repetir Foto"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={toggleFacingMode}
-                  className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer"
-                  title="Girar Cámara"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* VISOR DE CÁMARA CON MARCO GUÍA (FORMATO 3:4) */}
-          <div className="my-auto py-2 flex flex-col items-center">
-            <div className="relative w-full max-w-[310px] sm:max-w-[340px] aspect-[3/4] bg-slate-900 rounded-3xl overflow-hidden shadow-2xl border-2 border-slate-700 flex items-center justify-center">
-              {tempCapturedPhoto ? (
-                <img
-                  src={tempCapturedPhoto}
-                  alt="Evidencia Capturada"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <>
-                  <video
-                    ref={(el) => {
-                      videoRef.current = el;
-                      if (el && streamRef.current && el.srcObject !== streamRef.current) {
-                        el.srcObject = streamRef.current;
-                        el.play().catch(() => {});
-                      }
-                    }}
-                    autoPlay
-                    playsInline
-                    muted
-                    className={`w-full h-full object-cover ${cameraActive ? 'block' : 'hidden'}`}
-                  />
-                  {!cameraActive && (
-                    <div className="p-6 text-center space-y-3">
-                      <Camera className="w-12 h-12 text-slate-500 mx-auto animate-pulse" />
-                      <p className="text-xs text-slate-400">
-                        {cameraError || 'Iniciando cámara en directo...'}
-                      </p>
-                      <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#009ca6] text-white rounded-xl text-xs font-bold cursor-pointer hover:bg-[#008992] transition">
-                        <Upload className="w-4 h-4" />
-                        <span>Abrir Cámara / Galería</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          onChange={handleCapturePhoto}
-                          className="hidden"
-                        />
-                      </label>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {/* OVERLAY DEL MARCO GUÍA SEGÚN DIRECTRIZ */}
-              <div className="absolute inset-3 sm:inset-4 pointer-events-none border-2 border-dashed border-teal-400/80 rounded-2xl flex flex-col justify-between p-2 shadow-[0_0_0_9999px_rgba(0,0,0,0.5)]">
-                {/* 4 Esquinas sólidas */}
-                <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-teal-300 rounded-tl-sm" />
-                <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-teal-300 rounded-tr-sm" />
-                <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-teal-300 rounded-bl-sm" />
-                <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-teal-300 rounded-br-sm" />
-
-                {/* Zona Superior: Dispositivo en Peana (60%) */}
-                <div className="flex-[60] border border-dashed border-teal-400/40 rounded-xl flex flex-col items-center justify-center p-2 bg-teal-500/10 backdrop-blur-[0.5px]">
-                  <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/80 text-teal-300 text-[10px] font-black border border-teal-400/40 shadow-xs mb-1">
-                    <Smartphone className="w-3 h-3" />
-                    <span>1. Dispositivo en Soporte</span>
-                  </div>
-                  <span className="text-[9px] text-teal-200/80 font-medium">Encuadrar terminal erguido</span>
-                </div>
-
-                {/* Separador con etiqueta */}
-                <div className="my-1 border-t border-teal-400/50 border-dashed relative">
-                  <span className="absolute left-1/2 -top-2 -translate-x-1/2 px-2 py-0.2 bg-slate-950/90 text-[8px] font-bold text-teal-300 uppercase tracking-widest rounded-full">
-                    Base de Mesa
-                  </span>
-                </div>
-
-                {/* Zona Inferior: Cartela de Precio y Ficha Técnica (40%) */}
-                <div className="flex-[40] border border-dashed border-amber-400/50 rounded-xl flex flex-col items-center justify-center p-2 bg-amber-500/10 backdrop-blur-[0.5px]">
-                  <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/80 text-amber-300 text-[10px] font-black border border-amber-400/40 shadow-xs mb-1">
-                    <span>2. Ficha Técnica y Precio</span>
-                  </div>
-                  <span className="text-[9px] text-amber-200/90 font-medium">Cartela frontal y etiqueta visible</span>
-                </div>
-              </div>
-
-              {/* Indicador superior directo */}
-              <div className="absolute top-2 left-2 right-2 flex justify-between pointer-events-none">
-                <span className="px-2 py-0.5 bg-slate-950/80 text-teal-300 text-[9px] font-bold rounded-md border border-teal-500/30">
-                  Formato 3:4
-                </span>
-                {tempCapturedPhoto && (
-                  <span className="px-2 py-0.5 bg-emerald-500 text-white text-[9px] font-black rounded-md flex items-center gap-1">
-                    <Check className="w-3 h-3" />
-                    Capturada
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <p className="text-[11px] text-slate-400 mt-2 text-center max-w-xs">
-              Alinea el terminal en el soporte arriba y la etiqueta de precio/cartela en la parte inferior.
-            </p>
-          </div>
-
-          {/* CONTROLES INFERIORES */}
-          <div className="pt-2 max-w-sm mx-auto w-full">
+        <div className="fixed inset-0 z-50 bg-black text-white flex flex-col select-none">
+          {/* VISOR FULLSCREEN */}
+          <div className="relative flex-1 overflow-hidden bg-black flex items-center justify-center">
             {tempCapturedPhoto ? (
-              <div className="flex gap-2.5">
+              <img
+                src={tempCapturedPhoto}
+                alt="Evidencia Capturada"
+                className="w-full h-full object-contain bg-black"
+              />
+            ) : (
+              <>
+                <video
+                  ref={(el) => {
+                    videoRef.current = el;
+                    if (el && streamRef.current && el.srcObject !== streamRef.current) {
+                      el.srcObject = streamRef.current;
+                      el.play().catch(() => {});
+                    }
+                  }}
+                  autoPlay
+                  playsInline
+                  muted
+                  style={!zoomCaps && cameraZoom > 1 ? { transform: `scale(${cameraZoom})` } : undefined}
+                  className={`w-full h-full object-cover transition-transform duration-200 ${cameraActive ? 'block' : 'hidden'}`}
+                />
+                {!cameraActive && (
+                  <div className="p-6 text-center space-y-4 max-w-xs">
+                    <Camera className="w-12 h-12 text-white/40 mx-auto animate-pulse" />
+                    <p className="text-xs text-white/70 leading-relaxed">
+                      {cameraError || 'Iniciando cámara...'}
+                    </p>
+                    <label className="inline-flex items-center gap-2 px-5 py-3 bg-[#ff6900] hover:bg-[#e55e00] text-white rounded-full text-xs font-black cursor-pointer transition shadow-lg">
+                      <Upload className="w-4 h-4" />
+                      <span>Abrir Cámara / Galería</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={handleCapturePhoto}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {/* BASTIDOR GUÍA MINIMALISTA (SIN CAJAS NI ETIQUETAS EN MEDIO) */}
+                {cameraActive && (
+                  <div className="absolute inset-x-5 top-16 bottom-5 pointer-events-none border-2 border-dashed border-[#ff6900]/85 rounded-2xl flex flex-col justify-end items-center pb-4 px-4">
+                    <p className="text-xs sm:text-sm font-semibold text-white text-center drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] leading-snug max-w-[260px]">
+                      Encuadra el dispositivo y su cartela dentro del marco.
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* BARRA SUPERIOR FLOTANTE DISCRETA */}
+            <div className="absolute top-3 inset-x-4 flex items-center justify-between z-10">
+              <button
+                type="button"
+                onClick={() => {
+                  stopCamera();
+                  setSubStep('identify');
+                }}
+                className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md hover:bg-black/70 text-white flex items-center justify-center cursor-pointer transition active:scale-95"
+                title="Cerrar cámara"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="px-3 py-1.5 rounded-full bg-black/50 backdrop-blur-md text-[11px] font-bold text-white/95 truncate max-w-[65%]">
+                P{String(position.posicionNumero).padStart(2, '0')} · {position.modeloOficial}
+              </div>
+
+              <div className="w-10" />
+            </div>
+          </div>
+
+          {/* CONTROLES INFERIORES ESTILO NATIVO */}
+          <div className="bg-black px-6 pt-3 pb-7 safe-area-bottom space-y-4">
+            {tempCapturedPhoto ? (
+              <div className="flex gap-3 max-w-md mx-auto">
                 <button
                   type="button"
                   onClick={() => {
                     setTempCapturedPhoto(null);
                     startCamera(facingMode);
                   }}
-                  className="flex-1 py-3.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-bold rounded-2xl text-xs sm:text-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                  className="flex-1 py-3.5 bg-white/15 hover:bg-white/25 active:scale-95 text-white font-bold rounded-full text-sm transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>Repetir</span>
@@ -1442,54 +1414,78 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
                     stopCamera();
                     setSubStep('identify');
                   }}
-                  className="flex-[2] py-3.5 bg-gradient-to-r from-[#009ca6] to-[#00b4bf] hover:from-[#008992] hover:to-[#00a3ad] active:scale-95 text-white font-black rounded-2xl text-xs sm:text-sm shadow-xl shadow-[#009ca6]/20 transition flex items-center justify-center gap-2 cursor-pointer"
+                  className="flex-[1.5] py-3.5 bg-[#009ca6] hover:bg-[#008992] active:scale-95 text-white font-black rounded-full text-sm shadow-xl transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Aceptar y Adjuntar</span>
+                  <span>Usar foto</span>
                 </button>
               </div>
             ) : (
-              <div className="flex items-center justify-around">
-                {/* Selector nativo / archivo */}
-                <label
-                  className="w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 flex items-center justify-center cursor-pointer transition"
-                  title="Abrir cámara del dispositivo / Galería"
-                >
-                  <Upload className="w-5 h-5" />
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handleCapturePhoto}
-                    className="hidden"
-                  />
-                </label>
-
-                {/* Botón Disparador Principal */}
-                <button
-                  type="button"
-                  onClick={captureFromVideo}
-                  disabled={!cameraActive}
-                  className={`w-20 h-20 rounded-full border-4 border-teal-400 p-1 flex items-center justify-center transition active:scale-90 ${
-                    cameraActive ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'
-                  }`}
-                  title="Disparar Fotografía"
-                >
-                  <div className="w-full h-full rounded-full bg-white hover:bg-teal-50 transition flex items-center justify-center shadow-lg">
-                    <div className="w-6 h-6 rounded-full bg-[#009ca6]" />
+              <>
+                {/* SELECTOR DE ZOOM (0.6x si el dispositivo lo soporta, 1x, 2x) */}
+                {cameraActive && (
+                  <div className="flex items-center justify-center gap-6">
+                    {(zoomCaps && zoomCaps.min <= 0.7 ? [0.6, 1, 2] : [1, 2]).map((z) => {
+                      const active = Math.abs(cameraZoom - z) < 0.05;
+                      return (
+                        <button
+                          key={z}
+                          type="button"
+                          onClick={() => applyCameraZoom(z)}
+                          className={`text-xs transition cursor-pointer px-2 py-0.5 rounded-full ${
+                            active
+                              ? 'text-[#ff6900] font-black scale-110'
+                              : 'text-white/75 hover:text-white font-bold'
+                          }`}
+                        >
+                          {active ? `${z}x` : z}
+                        </button>
+                      );
+                    })}
                   </div>
-                </button>
+                )}
 
-                {/* Botón Girar Cámara */}
-                <button
-                  type="button"
-                  onClick={toggleFacingMode}
-                  className="w-12 h-12 rounded-2xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 flex items-center justify-center cursor-pointer transition"
-                  title="Cambiar Cámara"
-                >
-                  <RotateCcw className="w-5 h-5" />
-                </button>
-              </div>
+                {/* BARRA DE DISPARADOR */}
+                <div className="flex items-center justify-around max-w-sm mx-auto">
+                  {/* Galería / Cámara Nativa */}
+                  <label
+                    className="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-white flex items-center justify-center cursor-pointer transition"
+                    title="Abrir galería o cámara nativa"
+                  >
+                    <Upload className="w-5 h-5" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handleCapturePhoto}
+                      className="hidden"
+                    />
+                  </label>
+
+                  {/* Disparador Blanco Limpio */}
+                  <button
+                    type="button"
+                    onClick={captureFromVideo}
+                    disabled={!cameraActive}
+                    className={`w-[72px] h-[72px] rounded-full border-[3px] border-white/80 p-1 flex items-center justify-center transition active:scale-90 ${
+                      cameraActive ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'
+                    }`}
+                    title="Tomar fotografía"
+                  >
+                    <div className="w-full h-full rounded-full bg-white hover:bg-white/90 transition" />
+                  </button>
+
+                  {/* Girar Cámara */}
+                  <button
+                    type="button"
+                    onClick={toggleFacingMode}
+                    className="w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 active:scale-95 text-white flex items-center justify-center cursor-pointer transition"
+                    title="Cambiar cámara"
+                  >
+                    <RotateCcw className="w-5 h-5" />
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>

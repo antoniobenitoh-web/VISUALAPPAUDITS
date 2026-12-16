@@ -86,6 +86,7 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
   const pendingCount = Math.max(0, total - count);
   const complianceScore = total > 0 ? Math.round((count / total) * 100) : 0;
 
+  const ENABLE_POSM_AUDIT = false;
   const posmDraft = useMemo(() => DbService.getAuditPosmDraft(store.tiendaId) || {}, [store.tiendaId]);
   const posmConfig = useMemo(() => getStorePosmConfig(store.tiendaId), [store.tiendaId]);
   const storePosmItems = useMemo(() => posmConfig?.elementos || [], [posmConfig]);
@@ -520,7 +521,7 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
             )}
 
             {/* Bloque de Cumplimiento POSM & Extravisibilidad */}
-            {storePosmItems.length > 0 && (
+            {ENABLE_POSM_AUDIT && storePosmItems.length > 0 && (
               <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -998,7 +999,7 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
             )}
 
             {/* Bloque de Cumplimiento POSM & Extravisibilidad */}
-            {storePosmItems.length > 0 && (
+            {ENABLE_POSM_AUDIT && storePosmItems.length > 0 && (
               <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">

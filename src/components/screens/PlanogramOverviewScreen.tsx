@@ -134,8 +134,9 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
       list.push('MINIWALL');
     }
 
-    // 3. Pestaña unificada POSM para columnas, wall, miniwall o top tables
-    const hasPosm = (posmItems && posmItems.length > 0) || posmConfig?.hasColumnas || posmConfig?.hasWall || posmConfig?.hasMiniwall;
+    // 3. Pestaña unificada POSM (deshabilitada temporalmente para priorizar recogida de datos de dispositivos)
+    const ENABLE_POSM_AUDIT = false;
+    const hasPosm = ENABLE_POSM_AUDIT && ((posmItems && posmItems.length > 0) || posmConfig?.hasColumnas || posmConfig?.hasWall || posmConfig?.hasMiniwall);
     if (hasPosm && !list.includes('POSM')) {
       list.push('POSM');
     }
@@ -975,8 +976,8 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
 
                   {/* Hotspots / Pines Interactivos Lineales que no tapan los dispositivos */}
                   <div className="absolute inset-0 pointer-events-none">
-                  {/* Hotspot de auditoría directa sobre la Lona del MiniWall */}
-                  {isMiniWallActive && relevantMiniwallPosm && (
+                  {/* Hotspot de auditoría directa sobre la Lona del MiniWall (oculto mientras POSM esté deshabilitado) */}
+                  {false && isMiniWallActive && relevantMiniwallPosm && (
                     <div 
                       className="absolute z-20 pointer-events-auto"
                       style={{ left: '50%', top: '34%', transform: 'translate(-50%, -50%)' }}

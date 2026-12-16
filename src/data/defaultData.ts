@@ -3291,12 +3291,12 @@ export const getPositionsForSpace = (
     { pinX: 90.5, pinY: 76.5 }  // 11. Xiaomi Smart Band 9 active (Banda dcha 2)
   ];
 
-  // Coordenadas calibradas para MiniWall Oficial Xiaomi (4 puestos sobre balda del mueble)
+  // Coordenadas calibradas para MiniWall Oficial Xiaomi (4 puestos alineados en la parte inferior de la balda)
   const MINIWALL_PINS = [
-    { pinX: 40.8, pinY: 66.5 }, // 1. Redmi Note 17 Pro Max 5G White&Orange (Smartphone)
-    { pinX: 43.8, pinY: 70.0 }, // 2. Redmi Watch 6 Active (Wearable)
-    { pinX: 46.8, pinY: 66.5 }, // 3. Redmi Watch 5 Lite (Wearable)
-    { pinX: 55.5, pinY: 67.5 }  // 4. Redmi Pad 2 (Tablet)
+    { pinX: 34.6, pinY: 67.5 }, // 1. Redmi Note 17 Pro Max 5G White&Orange (Smartphone izquierda)
+    { pinX: 41.4, pinY: 67.5 }, // 2. Redmi Watch 6 Active (Reloj izquierda)
+    { pinX: 48.8, pinY: 67.5 }, // 3. Redmi Watch 5 Lite (Reloj centro)
+    { pinX: 62.6, pinY: 67.5 }  // 4. Redmi Pad 2 (Tablet derecha)
   ];
 
   // Coordenadas calibradas alternas para Lineal Wearables:
