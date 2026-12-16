@@ -66,7 +66,7 @@ const highlightModelMatch = (text: string, query: string) => {
   }
 };
 
-export type IncidentType = 'no_coincide' | 'robo' | 'fallo_alarmado' | 'correa_rota' | null;
+export type IncidentType = 'no_coincide' | 'robo' | 'fallo_alarmado' | 'dispositivo_danado' | 'correa_rota' | null;
 
 interface DeviceIdentifyScreenProps {
   position: PlanogramPosition;
@@ -105,12 +105,14 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
     ? (currentState.tipoIncidencia === 'No coincide' || currentState.tipoIncidencia === 'Modelo incorrecto' ? 'no_coincide'
       : currentState.tipoIncidencia === 'Robo' || currentState.tipoIncidencia === 'Material faltante' ? 'robo'
       : currentState.tipoIncidencia === 'Fallo alarmado' || currentState.tipoIncidencia === 'Alarma defectuosa' ? 'fallo_alarmado'
-      : currentState.tipoIncidencia === 'Correa robada o rota' ? 'correa_rota'
+      : currentState.tipoIncidencia === 'Dispositivo dañado' || currentState.tipoIncidencia === 'Terminal apagado/roto' ? 'dispositivo_danado'
+      : currentState.tipoIncidencia === 'Correa robada/dañada' || currentState.tipoIncidencia === 'Correa robada o rota' ? 'correa_rota'
       : null)
     : null;
 
   const [incidentType, setIncidentType] = useState<IncidentType>(initialIncidentType);
   const [showValidationErrors, setShowValidationErrors] = useState<boolean>(false);
+  const [damageNote, setDamageNote] = useState<string>('');
   const [replacedModel, setReplacedModel] = useState<string>(
     currentState?.tipoIncidencia === 'No coincide' || currentState?.tipoIncidencia === 'Modelo incorrecto'
       ? (currentState.modeloDetectado || '')
@@ -368,10 +370,17 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
         finalDetectedModel = '(Falta terminal por fallo de alarma)';
         comments = 'FALLO ALARMADO: Dispositivo ausente. Acción: Enviar alarmado nuevo + dispositivo de reposición.';
       }
-    } else if (incidentType === 'correa_rota') {
-      tipoInc = 'Correa robada o rota';
+    } else if (incidentType === 'dispositivo_danado') {
+      tipoInc = 'Dispositivo dañado';
       finalDetectedModel = position.modeloOficial;
-      comments = 'CORREA ROBADA O ROTA: Reloj con correa deteriorada o sustraída. Acción: Enviar correa de reposición.';
+      const detail = damageNote.trim();
+      comments = detail
+        ? `DISPOSITIVO DAÑADO: ${detail}. Acción: Solicitar revisión o reposición del terminal.`
+        : 'DISPOSITIVO DAÑADO: Terminal con daños físicos o fallo de funcionamiento en tienda. Acción: Solicitar revisión o reposición.';
+    } else if (incidentType === 'correa_rota') {
+      tipoInc = 'Correa robada/dañada';
+      finalDetectedModel = position.modeloOficial;
+      comments = 'CORREA ROBADA/DAÑADA: Reloj con correa deteriorada o sustraída. Acción: Enviar correa de reposición.';
     }
 
     const state: PositionAuditState = {
@@ -398,7 +407,8 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
     if (type === 'no_coincide') return 'No coincide';
     if (type === 'robo') return 'Robo';
     if (type === 'fallo_alarmado') return 'Fallo alarmado';
-    if (type === 'correa_rota') return 'Correa robada o rota';
+    if (type === 'dispositivo_danado') return 'Dispositivo dañado';
+    if (type === 'correa_rota') return 'Correa robada/dañada';
     return '';
   };
 
@@ -759,7 +769,7 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
                 )}
               </div>
 
-              <div className={`grid ${isWatch ? 'grid-cols-2' : 'grid-cols-3'} gap-1.5`}>
+              <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={() => setIncidentType(prev => (prev === 'no_coincide' ? null : 'no_coincide'))}
@@ -793,17 +803,28 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
                 >
                   Fallo alarma
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setIncidentType(prev => (prev === 'dispositivo_danado' ? null : 'dispositivo_danado'))}
+                  className={`py-2 px-2 rounded-xl border text-center text-[11px] font-black transition cursor-pointer ${
+                    incidentType === 'dispositivo_danado'
+                      ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                      : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  Dispositivo dañado
+                </button>
                 {isWatch && (
                   <button
                     type="button"
                     onClick={() => setIncidentType(prev => (prev === 'correa_rota' ? null : 'correa_rota'))}
-                    className={`py-2 px-2 rounded-xl border text-center text-[11px] font-black transition cursor-pointer ${
+                    className={`col-span-2 py-2 px-2 rounded-xl border text-center text-[11px] font-black transition cursor-pointer ${
                       incidentType === 'correa_rota'
                         ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
                         : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
                     }`}
                   >
-                    Correa rota
+                    Correa robada/dañada
                   </button>
                 )}
               </div>
@@ -970,9 +991,24 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
                 </div>
               )}
 
+              {incidentType === 'dispositivo_danado' && (
+                <div className="mt-2.5 p-2.5 bg-orange-50 border border-orange-200 rounded-xl space-y-2 animate-fadeIn">
+                  <span className="text-[11px] font-bold text-orange-950 block">
+                    Se registrará <strong>{position.modeloOficial}</strong> como dispositivo dañado para revisión/reposición.
+                  </span>
+                  <input
+                    type="text"
+                    value={damageNote}
+                    onChange={(e) => setDamageNote(e.target.value)}
+                    placeholder="Detalle del daño (opcional: pantalla rota, golpe, no enciende...)"
+                    className="w-full px-3 py-2 bg-white border border-orange-200 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-400"
+                  />
+                </div>
+              )}
+
               {incidentType === 'correa_rota' && (
                 <div className="mt-2.5 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-900 animate-fadeIn">
-                  Se solicitará correa de reposición para <strong>{position.modeloOficial}</strong>.
+                  Se registrará <strong>correa robada/dañada</strong> para solicitar recambio de <strong>{position.modeloOficial}</strong>.
                 </div>
               )}
             </div>

@@ -86,6 +86,8 @@ export type IncidentCategory =
   | 'No coincide'
   | 'Robo'
   | 'Fallo alarmado'
+  | 'Dispositivo dañado'
+  | 'Correa robada/dañada'
   | 'Correa robada o rota'
   | 'Otro';
 
