@@ -704,6 +704,62 @@ export const getImplantationPlanogramImageKeyForStore = (
   const isT3 = isTable3CampaignStore(storeOrId);
   const hasClip = cfg ? cfg.hasXiaomiClip : true;
 
+  if (isT1) {
+    return hasClip ? 'mesa1Cara1T1X18WithClip' : 'mesa1Cara1T1X18NoClip';
+  }
+
+  if (isT3) {
+    return 'mesa1Cara1T3X18WithClip';
+  }
+
+  if (hasClip) {
+    return 'mesa1Cara1X18Implantacion';
+  }
+
+  return cfg?.posmTopTableCara1 ? 'mesa1Cara1T2X18NoClipTt' : 'mesa1Cara1T2X18NoClipNoTt';
+};
+
+export interface ImplantationPositionSpec {
+  pos: number;
+  device: string;
+  color: string;
+  dummy: boolean;
+  category: ProductCategory;
+  pinX: number;
+  pinY: number;
+  isNewInstall: boolean;
+  previousPosNum?: number;
+  modeloSaliente?: string;
+  esDummySaliente?: boolean;
+}
+
+/**
+ * Genera la lista exacta de posiciones de Mesa 1 Cara 1 para una tienda según el Excel maestro:
+ * - Determina para P01..P04 si cada unidad de Xiaomi 18 Pro Max y Xiaomi 18 Pro es LDU o Dummy:
+ *   · Cuando hay 1 LDU y 1 Dummy: P01 = Xiaomi 18 Pro Max (LDU), P02 = Xiaomi 18 Pro Max (Dummy), P03 = Xiaomi 18 Pro (LDU), P04 = Xiaomi 18 Pro (Dummy).
+ *   · Cuando hay 2 LDU: P01..P04 son todos LDU.
+ *   · Cuando hay 2 Dummy: P01..P04 son todos Dummy.
+ * - Si la tienda lleva Xiaomi Clip (`hasXiaomiClip = true`), P05 es Xiaomi Clip (Dummy). Si no lo lleva, no existe ese puesto y los siguientes dispositivos suben una posición (quedando 10 puestos en la cara).
+ * - En tiendas Table 1: el bloque central tiene Xiaomi 17T Pro Blue, Xiaomi 17T Purple y Xiaomi Watch 5 (que se instala/reubica en lugar de la Smart Band 10 Pro), seguidos de los 3 Redmi Note 17 Pro Max 5G.
+ * - En tiendas Table 2 / Table 3: el bloque central y derecho mantienen del Xiaomi 17T Pro Blue al Xiaomi Smart Band 11 Active.
+ */
+export const getImplantationPositionSpecsForStore = (
+  storeOrId?: StoreCenter | string
+): ImplantationPositionSpec[] => {
+  const cfg = getX18StoreCampaignConfig(storeOrId);
+  const isT1 = isTable1CampaignStore(storeOrId);
+  const hasClip = cfg ? cfg.hasXiaomiClip : true;
+
+  // Regla oficial LDU vs Dummy en P01..P04:
+  // - P01 Xiaomi 18 Pro Max: LDU si x18ProMaxLdu >= 1, Dummy si x18ProMaxLdu === 0
+  // - P02 Xiaomi 18 Pro Max: LDU si x18ProMaxLdu >= 2, Dummy en caso contrario
+  // - P03 Xiaomi 18 Pro: LDU si x18ProLdu >= 1, Dummy si x18ProLdu === 0
+  // - P04 Xiaomi 18 Pro: LDU si x18ProLdu >= 2, Dummy en caso contrario
+  const p1Dummy = cfg ? cfg.x18ProMaxLdu < 1 : false;
+  const p2Dummy = cfg ? cfg.x18ProMaxLdu < 2 : false;
+  const p3Dummy = cfg ? cfg.x18ProLdu < 1 : false;
+  const p4Dummy = cfg ? cfg.x18ProLdu < 2 : false;
+
   const storeIdUpper = (typeof storeOrId === 'string' ? storeOrId : storeOrId?.tiendaId || '').trim().toUpperCase();
 
   // Table 1 (1 mesa) con mesas invertidas (derecha -> izquierda):
@@ -903,62 +959,6 @@ export const getImplantationPlanogramImageKeyForStore = (
       { pos: 10, device: 'Xiaomi Smart Band 11', color: 'Black', dummy: false, category: 'Wearable', pinX: 84.4, pinY: 49.0, isNewInstall: true }
     ];
   }
-
-  if (isT1) {
-    return hasClip ? 'mesa1Cara1T1X18WithClip' : 'mesa1Cara1T1X18NoClip';
-  }
-
-  if (isT3) {
-    return 'mesa1Cara1T3X18WithClip';
-  }
-
-  if (hasClip) {
-    return 'mesa1Cara1X18Implantacion';
-  }
-
-  return cfg?.posmTopTableCara1 ? 'mesa1Cara1T2X18NoClipTt' : 'mesa1Cara1T2X18NoClipNoTt';
-};
-
-export interface ImplantationPositionSpec {
-  pos: number;
-  device: string;
-  color: string;
-  dummy: boolean;
-  category: ProductCategory;
-  pinX: number;
-  pinY: number;
-  isNewInstall: boolean;
-  previousPosNum?: number;
-  modeloSaliente?: string;
-  esDummySaliente?: boolean;
-}
-
-/**
- * Genera la lista exacta de posiciones de Mesa 1 Cara 1 para una tienda según el Excel maestro:
- * - Determina para P01..P04 si cada unidad de Xiaomi 18 Pro Max y Xiaomi 18 Pro es LDU o Dummy:
- *   · Cuando hay 1 LDU y 1 Dummy: P01 = Xiaomi 18 Pro Max (LDU), P02 = Xiaomi 18 Pro Max (Dummy), P03 = Xiaomi 18 Pro (LDU), P04 = Xiaomi 18 Pro (Dummy).
- *   · Cuando hay 2 LDU: P01..P04 son todos LDU.
- *   · Cuando hay 2 Dummy: P01..P04 son todos Dummy.
- * - Si la tienda lleva Xiaomi Clip (`hasXiaomiClip = true`), P05 es Xiaomi Clip (Dummy). Si no lo lleva, no existe ese puesto y los siguientes dispositivos suben una posición (quedando 10 puestos en la cara).
- * - En tiendas Table 1: el bloque central tiene Xiaomi 17T Pro Blue, Xiaomi 17T Purple y Xiaomi Watch 5 (que se instala/reubica en lugar de la Smart Band 10 Pro), seguidos de los 3 Redmi Note 17 Pro Max 5G.
- * - En tiendas Table 2 / Table 3: el bloque central y derecho mantienen del Xiaomi 17T Pro Blue al Xiaomi Smart Band 11 Active.
- */
-export const getImplantationPositionSpecsForStore = (
-  storeOrId?: StoreCenter | string
-): ImplantationPositionSpec[] => {
-  const cfg = getX18StoreCampaignConfig(storeOrId);
-  const isT1 = isTable1CampaignStore(storeOrId);
-  const hasClip = cfg ? cfg.hasXiaomiClip : true;
-
-  // Regla oficial LDU vs Dummy en P01..P04:
-  // - P01 Xiaomi 18 Pro Max: LDU si x18ProMaxLdu >= 1, Dummy si x18ProMaxLdu === 0
-  // - P02 Xiaomi 18 Pro Max: LDU si x18ProMaxLdu >= 2, Dummy en caso contrario
-  // - P03 Xiaomi 18 Pro: LDU si x18ProLdu >= 1, Dummy si x18ProLdu === 0
-  // - P04 Xiaomi 18 Pro: LDU si x18ProLdu >= 2, Dummy en caso contrario
-  const p1Dummy = cfg ? cfg.x18ProMaxLdu < 1 : false;
-  const p2Dummy = cfg ? cfg.x18ProMaxLdu < 2 : false;
-  const p3Dummy = cfg ? cfg.x18ProLdu < 1 : false;
-  const p4Dummy = cfg ? cfg.x18ProLdu < 2 : false;
 
   if (isT1) {
     if (hasClip) {
