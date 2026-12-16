@@ -9,9 +9,10 @@ import {
   CheckCircle2,
   Sparkles,
   Loader2,
-  Zap
+  Zap,
+  RotateCcw
 } from 'lucide-react';
-import { ocrService } from '../services/ocrService';
+import { ocrService, computeConsensusSerial, formatSerialGrouped } from '../services/ocrService';
 
 interface ScannerModalProps {
   isOpen: boolean;
@@ -38,6 +39,9 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
   const [ocrFeedback, setOcrFeedback] = useState<string>('Enfoca el número de serie...');
   const [isOcrWorkerLoading, setIsOcrWorkerLoading] = useState<boolean>(false);
   const [matchedCode, setMatchedCode] = useState<string | null>(null);
+  const [pendingConfirmCode, setPendingConfirmCode] = useState<string | null>(null);
+  const [ocrZoom, setOcrZoom] = useState<number>(deviceCategory === 'Wearable' ? 2 : 1);
+  const [ocrZoomCaps, setOcrZoomCaps] = useState<{ min: number; max: number } | null>(null);
   const [isInstantCapturing, setIsInstantCapturing] = useState<boolean>(false);
   const [barcodeHint, setBarcodeHint] = useState<string | null>(null);
 
@@ -48,6 +52,9 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
         initialMode ||
         (deviceCategory === 'Wearable' || deviceCategory === 'Tablet' ? 'ocr' : 'barcode');
       setMode(nextMode);
+      setOcrZoom(deviceCategory === 'Wearable' ? 2 : 1);
+      setPendingConfirmCode(null);
+      ocrCandidatesRef.current = [];
     }
   }, [isOpen, initialMode, deviceCategory]);
 
@@ -65,7 +72,10 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
   const streamRef = useRef<MediaStream | null>(null);
   const isOcrProcessingRef = useRef<boolean>(false);
   const ocrIntervalRef = useRef<any>(null);
-  const passToggleRef = useRef<boolean>(false);
+  const ocrPassIndexRef = useRef<number>(0);
+  const ocrCandidatesRef = useRef<string[]>([]);
+  const ocrZoomRef = useRef<number>(deviceCategory === 'Wearable' ? 2 : 1);
+  const ocrHasHardwareZoomRef = useRef<boolean>(false);
   const ReusableCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Detener todos los flujos de cámara y escáner
@@ -94,6 +104,8 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
     if (!isOpen) return;
     setErrorMsg(null);
     setMatchedCode(null);
+    setPendingConfirmCode(null);
+    ocrCandidatesRef.current = [];
 
     if (mode === 'barcode') {
       startBarcodeScanner();
@@ -222,29 +234,46 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
         return;
       }
 
-      // Abrir cámara y calentar worker de Tesseract en paralelo para no perder tiempo
+      // Abrir cámara Full HD y calentar worker de Tesseract en paralelo
       const [stream] = await Promise.all([
         navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: 'environment' },
-            width: { ideal: 1280 },
-            height: { ideal: 720 }
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
           },
           audio: false
         }),
         ocrService.getWorker()
       ]);
 
-      // Intentar activar autoenfoque continuo (macro) si el móvil lo soporta
+      // Intentar activar autoenfoque continuo y zoom óptico (2x en relojes/bands para máxima nitidez)
+      const desiredZoom = deviceCategory === 'Wearable' ? 2 : 1;
+      ocrZoomRef.current = desiredZoom;
+      setOcrZoom(desiredZoom);
+      ocrHasHardwareZoomRef.current = false;
+      setOcrZoomCaps(null);
+
       try {
         const videoTrack = stream.getVideoTracks()[0];
-        if (videoTrack && typeof videoTrack.applyConstraints === 'function') {
-          await videoTrack.applyConstraints({
-            advanced: [{ focusMode: 'continuous' } as any]
-          });
+        if (videoTrack) {
+          const caps =
+            typeof videoTrack.getCapabilities === 'function'
+              ? (videoTrack.getCapabilities() as any)
+              : null;
+          const advancedConstraints: any[] = [{ focusMode: 'continuous' }];
+          if (caps?.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
+            setOcrZoomCaps({ min: caps.zoom.min, max: caps.zoom.max });
+            ocrHasHardwareZoomRef.current = true;
+            const clamped = Math.max(caps.zoom.min, Math.min(caps.zoom.max, desiredZoom));
+            advancedConstraints.push({ zoom: clamped });
+          }
+          if (typeof videoTrack.applyConstraints === 'function') {
+            await videoTrack.applyConstraints({ advanced: advancedConstraints });
+          }
         }
       } catch {
-        // Ignorar si el navegador no expone focusMode
+        // Ignorar si el navegador no expone focusMode/zoom
       }
 
       streamRef.current = stream;
@@ -267,26 +296,73 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
     }
   };
 
+  const applyOcrZoom = async (targetZoom: number) => {
+    setOcrZoom(targetZoom);
+    ocrZoomRef.current = targetZoom;
+    ocrCandidatesRef.current = [];
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (track && ocrZoomCaps && typeof track.applyConstraints === 'function') {
+      const clamped = Math.max(ocrZoomCaps.min, Math.min(ocrZoomCaps.max, targetZoom));
+      try {
+        await track.applyConstraints({ advanced: [{ zoom: clamped } as any] });
+      } catch {
+        // Fallback digital zoom
+      }
+    }
+  };
+
   /**
-   * Extrae un recorte optimizado (~640px ancho) de la región central del vídeo.
-   * Escalado a ~640px multiplica x5 la velocidad de lectura en móviles (de ~1200ms a ~150ms por frame).
+   * Calcula umbral óptimo de Otsu sobre un array de luminancias (0-255)
+   */
+  const computeOtsuThreshold = (hist: Uint32Array, total: number): number => {
+    let sum = 0;
+    for (let i = 0; i < 256; i++) sum += i * hist[i];
+    let sumB = 0;
+    let wB = 0;
+    let maxVar = 0;
+    let threshold = 128;
+    for (let t = 0; t < 256; t++) {
+      wB += hist[t];
+      if (wB === 0) continue;
+      const wF = total - wB;
+      if (wF === 0) break;
+      sumB += t * hist[t];
+      const mB = sumB / wB;
+      const mF = (sum - sumB) / wF;
+      const between = wB * wF * (mB - mF) * (mB - mF);
+      if (between > maxVar) {
+        maxVar = between;
+        threshold = t;
+      }
+    }
+    return threshold;
+  };
+
+  /**
+   * Extrae un recorte de alta nitidez (hasta 960px) estrictamente del recuadro guía central.
+   * Aplica binarización adaptativa Otsu para pantallas OLED oscuras (texto blanco -> negro puro sobre blanco)
+   * y modo claro para tablets.
    */
   const buildCroppedFrameCanvas = (
     video: HTMLVideoElement,
-    applyHighContrastFilter: boolean
+    passMode: boolean | 'oled' | 'light' | 'natural'
   ): HTMLCanvasElement | null => {
     const vw = video.videoWidth;
     const vh = video.videoHeight;
     if (!vw || !vh) return null;
 
-    // Recortar el área central (90% ancho, 55% alto) para abarcar esferas completas de reloj y pantallas de tablet
-    const srcW = Math.round(vw * 0.9);
-    const srcH = Math.round(vh * 0.55);
+    const isLegacyBarcodeCall = typeof passMode === 'boolean';
+    const digitalZoom = !isLegacyBarcodeCall && !ocrHasHardwareZoomRef.current ? ocrZoomRef.current : 1;
+
+    // Recorte ajustado al bastidor central (evita dedos/mesa alrededor del reloj o smart band)
+    const baseW = isLegacyBarcodeCall ? 0.9 : 0.76;
+    const baseH = isLegacyBarcodeCall ? 0.55 : 0.48;
+    const srcW = Math.max(120, Math.round((vw * baseW) / digitalZoom));
+    const srcH = Math.max(80, Math.round((vh * baseH) / digitalZoom));
     const srcX = Math.round((vw - srcW) / 2);
     const srcY = Math.round((vh - srcH) / 2);
 
-    // Escalar a máximo 640px de ancho para que Tesseract procese en ~140ms sin perder nitidez
-    const targetW = Math.min(640, srcW);
+    const targetW = Math.min(isLegacyBarcodeCall ? 640 : 960, srcW);
     const scale = targetW / srcW;
     const targetH = Math.round(srcH * scale);
 
@@ -302,28 +378,45 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
 
     ctx.drawImage(video, srcX, srcY, srcW, srcH, 0, 0, targetW, targetH);
 
-    // En frames alternos aplicamos filtro de alto contraste / inversión para pantallas OLED oscuras con reflejos
-    if (applyHighContrastFilter) {
+    const resolvedMode: 'oled' | 'light' | 'natural' =
+      passMode === true ? 'oled' : passMode === false ? 'natural' : passMode;
+
+    if (resolvedMode === 'oled' || resolvedMode === 'light') {
       const imgData = ctx.getImageData(0, 0, targetW, targetH);
       const d = imgData.data;
-      let totalLum = 0;
       const totalPx = d.length / 4;
-      for (let i = 0; i < d.length; i += 4) {
-        totalLum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      }
-      const isDarkScreen = totalLum / totalPx < 125;
+      const hist = new Uint32Array(256);
+      const grays = new Uint8Array(totalPx);
 
+      for (let p = 0, i = 0; i < d.length; i += 4, p++) {
+        const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+        grays[p] = g;
+        hist[g]++;
+      }
+
+      const otsu = computeOtsuThreshold(hist, totalPx);
+      // En OLED (texto blanco brillante sobre negro), sesgar ligeramente hacia arriba para eliminar reflejos grises
+      const thr = resolvedMode === 'oled' ? Math.min(220, Math.round(otsu * 1.08)) : otsu;
+
+      for (let p = 0, i = 0; i < d.length; i += 4, p++) {
+        const isBright = grays[p] >= thr;
+        // Tesseract rinde al máximo con texto NEGRO (0) sobre fondo BLANCO (255)
+        const val = resolvedMode === 'oled' ? (isBright ? 0 : 255) : isBright ? 255 : 0;
+        d[i] = val;
+        d[i + 1] = val;
+        d[i + 2] = val;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    } else if (!isLegacyBarcodeCall) {
+      // Escala de grises con ligero refuerzo de contraste para pasada natural
+      const imgData = ctx.getImageData(0, 0, targetW, targetH);
+      const d = imgData.data;
       for (let i = 0; i < d.length; i += 4) {
-        const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        const contrast = 1.65;
-        let adjusted = (gray - 128) * contrast + 128;
-        adjusted = Math.min(255, Math.max(0, adjusted));
-        if (isDarkScreen) {
-          adjusted = 255 - adjusted;
-        }
-        d[i] = adjusted;
-        d[i + 1] = adjusted;
-        d[i + 2] = adjusted;
+        const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const adj = Math.min(255, Math.max(0, (g - 128) * 1.35 + 128));
+        d[i] = adj;
+        d[i + 1] = adj;
+        d[i + 2] = adj;
       }
       ctx.putImageData(imgData, 0, 0);
     }
@@ -331,48 +424,68 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
     return canvas;
   };
 
-  // Confirmar código detectado y cerrar al instante
-  const completeWithCode = (code: string) => {
+  // Fijar código verificado por consenso y mostrar confirmación instantánea al promotor
+  const lockVerifiedCode = (code: string) => {
+    setPendingConfirmCode(code);
     setMatchedCode(code);
     if (navigator.vibrate) {
-      navigator.vibrate([60, 40, 60]);
+      navigator.vibrate([50, 30, 50]);
     }
     if (ocrIntervalRef.current) {
       clearInterval(ocrIntervalRef.current);
       ocrIntervalRef.current = null;
     }
-
-    // Registro casi instantáneo (250ms solo para ver el destello verde de confirmación)
-    setTimeout(() => {
-      onScanSuccess(code);
-      stopAll();
-      onClose();
-    }, 250);
   };
 
-  // Bucle de análisis continuo de alta velocidad (cada 160ms)
+  const handleConfirmPendingCode = () => {
+    if (!pendingConfirmCode) return;
+    onScanSuccess(pendingConfirmCode);
+    stopAll();
+    onClose();
+  };
+
+  const handleRescanOcr = () => {
+    setPendingConfirmCode(null);
+    setMatchedCode(null);
+    ocrCandidatesRef.current = [];
+    setOcrFeedback('Enfoca el Número de Serie en el recuadro...');
+    startOcrLoop();
+  };
+
+  // Bucle de análisis continuo con consenso multi-frame (evita lecturas erróneas de un solo frame)
   const startOcrLoop = () => {
     if (ocrIntervalRef.current) clearInterval(ocrIntervalRef.current);
 
+    const passOrder: Array<'oled' | 'light' | 'natural'> =
+      deviceCategory === 'Tablet' ? ['light', 'oled', 'natural'] : ['oled', 'oled', 'natural'];
+
     ocrIntervalRef.current = setInterval(async () => {
-      if (isOcrProcessingRef.current || !videoRef.current || matchedCode) return;
+      if (isOcrProcessingRef.current || !videoRef.current || pendingConfirmCode) return;
       const video = videoRef.current;
       if (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) return;
 
       isOcrProcessingRef.current = true;
 
       try {
-        // Alternar entre imagen natural nítida (ideal para OLED de Xiaomi Watch) y filtro de alto contraste
-        const useFilter = passToggleRef.current;
-        passToggleRef.current = !useFilter;
+        const passMode = passOrder[ocrPassIndexRef.current % passOrder.length];
+        ocrPassIndexRef.current++;
 
-        const canvas = buildCroppedFrameCanvas(video, useFilter);
+        const canvas = buildCroppedFrameCanvas(video, passMode);
         if (!canvas) return;
 
         const { rawText, detected } = await ocrService.recognizeSnippet(canvas);
 
         if (detected) {
-          completeWithCode(detected.value);
+          const buf = [...ocrCandidatesRef.current, detected.value].slice(-6);
+          ocrCandidatesRef.current = buf;
+
+          const consensus = computeConsensusSerial(buf);
+          if (consensus) {
+            lockVerifiedCode(consensus);
+            return;
+          }
+
+          setOcrFeedback(`Verificando lectura (${detected.value})...`);
           return;
         }
 
@@ -382,47 +495,50 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
             .replace(/[\r\n]+/g, ' ')
             .replace(/\s+/g, ' ')
             .slice(0, 26);
-          setOcrFeedback(`Detectando: ${cleanPreview}...`);
+          setOcrFeedback(`Leyendo: ${cleanPreview}...`);
         } else {
-          setOcrFeedback('Enfoca el Número de Serie en pantalla...');
+          setOcrFeedback('Mantén firme el Número de Serie en el recuadro...');
         }
       } catch (err) {
         console.warn('Error en frame OCR:', err);
       } finally {
         isOcrProcessingRef.current = false;
       }
-    }, 160);
+    }, 200);
   };
 
-  // Botón de "Capturar Ahora" para forzar lectura instantánea en doble pasada sobre el frame actual
+  // Botón de "Capturar Ahora" para forzar lectura en triple pasada sobre el frame actual
   const handleInstantCaptureNow = async () => {
-    if (!videoRef.current || matchedCode || isInstantCapturing) return;
+    if (!videoRef.current || pendingConfirmCode || isInstantCapturing) return;
     setIsInstantCapturing(true);
-    setOcrFeedback('Analizando captura instantánea...');
+    setOcrFeedback('Analizando captura en alta precisión...');
 
     try {
       const video = videoRef.current;
-      // Pasada 1: Imagen natural
-      const canvasNatural = buildCroppedFrameCanvas(video, false);
-      if (canvasNatural) {
-        const res1 = await ocrService.recognizeSnippet(canvasNatural);
-        if (res1.detected) {
-          completeWithCode(res1.detected.value);
-          return;
+      const passes: Array<'oled' | 'light' | 'natural'> = ['oled', 'light', 'natural'];
+      const found: string[] = [];
+
+      for (const p of passes) {
+        const c = buildCroppedFrameCanvas(video, p);
+        if (!c) continue;
+        const res = await ocrService.recognizeSnippet(c);
+        if (res.detected) {
+          found.push(res.detected.value);
+          const consensus = computeConsensusSerial([...ocrCandidatesRef.current, ...found]);
+          if (consensus) {
+            lockVerifiedCode(consensus);
+            return;
+          }
         }
       }
 
-      // Pasada 2: Imagen con inversión/alto contraste
-      const canvasFiltered = buildCroppedFrameCanvas(video, true);
-      if (canvasFiltered) {
-        const res2 = await ocrService.recognizeSnippet(canvasFiltered);
-        if (res2.detected) {
-          completeWithCode(res2.detected.value);
-          return;
-        }
+      if (found.length > 0) {
+        // Si solo 1 pasada leyó un candidato válido, mostrarlo igualmente en la tarjeta de confirmación visual
+        lockVerifiedCode(found[0]);
+        return;
       }
 
-      setOcrFeedback('Acerca un poco más la pantalla al recuadro...');
+      setOcrFeedback('No se detectó el S/N completo · Prueba acercar o activar 2x');
     } catch {
       // Ignorar
     } finally {
@@ -535,7 +651,7 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
 
           {/* Contenedor Visual de Cámara */}
           <div className="relative w-full overflow-hidden rounded-2xl bg-black border border-slate-700 min-h-[280px] max-h-[340px] flex items-center justify-center">
-            {/* 1. MODO OCR: Video Stream Directo + Guía Central */}
+            {/* 1. MODO OCR: Video Stream Directo + Guía Central + Zoom 1x/2x */}
             {mode === 'ocr' && (
               <>
                 <video
@@ -543,69 +659,69 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                   autoPlay
                   playsInline
                   muted
-                  className="w-full h-full object-cover min-h-[280px]"
+                  style={!ocrZoomCaps && ocrZoom > 1 ? { transform: `scale(${ocrZoom})` } : undefined}
+                  className="w-full h-full object-cover min-h-[280px] transition-transform duration-200"
                 />
+
+                {/* Selector rápido de Zoom 1x / 2x en esquina superior derecha */}
+                {!pendingConfirmCode && (
+                  <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 bg-black/65 backdrop-blur-md p-1 rounded-full border border-white/15">
+                    {[1, 2].map((z) => (
+                      <button
+                        key={z}
+                        type="button"
+                        onClick={() => applyOcrZoom(z)}
+                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-black transition cursor-pointer ${
+                          ocrZoom === z
+                            ? 'bg-[#ff6900] text-white shadow-xs'
+                            : 'text-white/75 hover:text-white'
+                        }`}
+                      >
+                        {z}x
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {/* Overlay Guía Central para OCR */}
                 <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center">
-                  {/* Recuadro de Enfoque Adaptado a S/N de Relojes (2 líneas) y Tablets */}
+                  {/* Recuadro de Enfoque Adaptado a S/N de Relojes / Smart Band (2 líneas) y Tablets */}
                   <div
-                    className={`relative w-[90%] h-[145px] sm:h-[160px] rounded-2xl border-2 transition-all duration-200 flex items-center justify-center ${
+                    className={`relative w-[78%] h-[135px] sm:h-[150px] rounded-2xl border-2 transition-all duration-200 flex items-center justify-center ${
                       matchedCode
-                        ? 'border-emerald-400 bg-emerald-500/25 shadow-[0_0_25px_rgba(52,211,153,0.6)]'
-                        : 'border-teal-400/90 bg-teal-950/15 shadow-[0_0_15px_rgba(45,212,191,0.25)]'
+                        ? 'border-emerald-400 bg-emerald-500/20 shadow-[0_0_25px_rgba(52,211,153,0.6)]'
+                        : 'border-[#ff6900]/90 bg-transparent shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]'
                     }`}
                   >
                     {/* Esquinas decorativas iluminadas */}
-                    <div className="absolute -top-1 -left-1 w-4 h-4 border-t-3 border-l-3 border-teal-300 rounded-tl-md" />
-                    <div className="absolute -top-1 -right-1 w-4 h-4 border-t-3 border-r-3 border-teal-300 rounded-tr-md" />
-                    <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-3 border-l-3 border-teal-300 rounded-bl-md" />
-                    <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-3 border-r-3 border-teal-300 rounded-br-md" />
+                    <div className="absolute -top-1 -left-1 w-4 h-4 border-t-3 border-l-3 border-white rounded-tl-md" />
+                    <div className="absolute -top-1 -right-1 w-4 h-4 border-t-3 border-r-3 border-white rounded-tr-md" />
+                    <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-3 border-l-3 border-white rounded-bl-md" />
+                    <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-3 border-r-3 border-white rounded-br-md" />
 
-                    {/* Láser de Escaneo Animado */}
                     {!matchedCode && (
-                      <div className="absolute inset-x-2 h-0.5 bg-gradient-to-r from-transparent via-teal-300 to-transparent animate-pulse" />
-                    )}
-
-                    {/* Texto Detectado en Vivo si coincide */}
-                    {matchedCode ? (
-                      <div className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-950/95 border border-emerald-400 rounded-xl text-emerald-300 font-mono font-black text-xs sm:text-sm animate-scaleUp shadow-lg">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>{matchedCode}</span>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col items-center text-center px-2 pointer-events-none">
-                        <span className="text-[11px] font-mono font-bold text-teal-200/95 tracking-wider drop-shadow">
-                          [ ENCUADRA EL NÚMERO DE SERIE ]
-                        </span>
-                        <span className="text-[10px] text-teal-300/85 mt-1 font-semibold drop-shadow">
-                          Ej: 58891/DPAK6H5RH00440
-                        </span>
-                      </div>
+                      <span className="absolute -bottom-6 text-[10px] font-bold text-white/90 tracking-wide drop-shadow whitespace-nowrap">
+                        Encuadra solo el Número de Serie
+                      </span>
                     )}
                   </div>
 
                   {/* Estado en directo debajo del visor */}
-                  <div className="mt-2.5 px-3 py-1 rounded-full bg-slate-900/85 border border-slate-700/80 backdrop-blur-xs flex items-center gap-2 text-[11px] text-slate-300">
-                    {isOcrWorkerLoading ? (
-                      <>
-                        <Loader2 className="w-3 h-3 text-teal-400 animate-spin" />
-                        <span>Iniciando lector rápido...</span>
-                      </>
-                    ) : matchedCode ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                        <span className="text-emerald-300 font-bold">
-                          ¡Número de Serie registrado!
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-3 h-3 text-teal-400 shrink-0" />
-                        <span className="truncate max-w-[250px]">{ocrFeedback}</span>
-                      </>
-                    )}
-                  </div>
+                  {!pendingConfirmCode && (
+                    <div className="mt-8 px-3 py-1 rounded-full bg-slate-900/85 border border-slate-700/80 backdrop-blur-xs flex items-center gap-2 text-[11px] text-slate-300">
+                      {isOcrWorkerLoading ? (
+                        <>
+                          <Loader2 className="w-3 h-3 text-teal-400 animate-spin" />
+                          <span>Iniciando lector de alta precisión...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-3 h-3 text-[#ff6900] shrink-0" />
+                          <span className="truncate max-w-[250px]">{ocrFeedback}</span>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -614,8 +730,37 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
             {mode === 'barcode' && <div id={scannerElementId} className="w-full" />}
           </div>
 
-          {/* Botón de ayuda para forzar lectura instantánea en modo OCR */}
-          {mode === 'ocr' && !matchedCode && (
+          {/* TARJETA DE VERIFICACIÓN RÁPIDA EN 1 TOQUE (CUANDO EL CONSENSO FIJA EL S/N) */}
+          {mode === 'ocr' && pendingConfirmCode ? (
+            <div className="mt-3 w-full bg-emerald-950/80 border border-emerald-400/70 rounded-2xl p-3.5 space-y-3 animate-fadeIn">
+              <div className="text-center">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 block">
+                  Número de Serie verificado · Comprueba y confirma
+                </span>
+                <p className="font-mono text-base sm:text-lg font-black text-white tracking-wider mt-1 select-all">
+                  {formatSerialGrouped(pendingConfirmCode)}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handleRescanOcr}
+                  className="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Reescanear</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmPendingCode}
+                  className="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-lg cursor-pointer transition"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Confirmar</span>
+                </button>
+              </div>
+            </div>
+          ) : mode === 'ocr' && !matchedCode ? (
             <button
               type="button"
               onClick={handleInstantCaptureNow}
@@ -625,11 +770,11 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
               <Zap className="w-4 h-4" />
               <span>
                 {isInstantCapturing
-                  ? 'Capturando Número de Serie...'
+                  ? 'Analizando alta precisión...'
                   : 'Capturar Número de Serie Ahora'}
               </span>
             </button>
-          )}
+          ) : null}
 
           {errorMsg && (
             <div className="mt-3 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs flex items-center gap-2">

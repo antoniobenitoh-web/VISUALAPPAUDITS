@@ -71,16 +71,25 @@ function normalizeSerialSuffix(rawSuffix: string): string {
 }
 
 /**
- * Construye y valida un candidato de Número de Serie a partir de prefijo (5 dígitos) y sufijo
+ * Construye y valida un candidato de Número de Serie a partir de prefijo (5 dígitos) y sufijo.
+ * Exige las longitudes reales oficiales de Xiaomi para evitar aceptar seriales cortados en 2 líneas:
+ * - 14 caracteres tras '/' (20 totales): Watch, Smart Band, Audio y Tablets largas (ej. 58891/DPAK6H5RH00440, 55453/DYAMJQ4TR19230)
+ * - 9 caracteres tras '/' (15 totales): Tablets compactas (ej. 75789/05Z400407, 65573/W5RA01635)
  */
 function buildValidSerialCandidate(rawPrefix: string, rawSuffix: string): string | null {
   const prefix = fixDigitPrefix(rawPrefix);
   if (!/^\d{5}$/.test(prefix)) return null;
 
-  let suffix = normalizeSerialSuffix(rawSuffix);
-  // Si el OCR capturó algún carácter extra de ruido al final cuando el serial es de 14 caracteres (total 20)
-  if (suffix.length > 14 && suffix.length <= 16) {
-    suffix = suffix.slice(0, 14);
+  const suffix = normalizeSerialSuffix(rawSuffix);
+  if (suffix.length !== 14 && suffix.length !== 9) {
+    return null;
+  }
+
+  // En los seriales Xiaomi reales de 14 o 9 chars, el sufijo contiene al menos 2 letras y 2 dígitos
+  const letterCount = (suffix.match(/[A-Z]/g) || []).length;
+  const digitCount = (suffix.match(/\d/g) || []).length;
+  if (letterCount < 2 || digitCount < 2) {
+    return null;
   }
 
   const candidate = `${prefix}/${suffix}`;
@@ -91,110 +100,173 @@ function buildValidSerialCandidate(rawPrefix: string, rawSuffix: string): string
 }
 
 /**
- * Analiza un texto obtenido por OCR y extrae instantáneamente el Número de Serie (S/N) de Reloj/Tablet o IMEI.
- * Especialmente optimizado para pantallas circulares de relojes Xiaomi Watch / Redmi Watch y Tablets Xiaomi Pad
- * donde el número de serie aparece partido en 2 o 3 líneas:
- * Ejemplo real:
- *   Número de serie
- *   58891/DPAK6H5RH0
- *   0440
+ * Consenso multi-frame para evitar errores de un solo frame borroso:
+ * - Devuelve inmediatamente si 2 lecturas coinciden al 100%.
+ * - Con 3 lecturas de igual longitud y mismo prefijo, aplica votación mayoría carácter a carácter.
+ */
+export function computeConsensusSerial(candidates: string[]): string | null {
+  if (candidates.length < 2) return null;
+
+  // 1. Coincidencia exacta (2 o más frames idénticos)
+  const freq: Record<string, number> = {};
+  for (const c of candidates) {
+    freq[c] = (freq[c] || 0) + 1;
+    if (freq[c] >= 2) return c;
+  }
+
+  // 2. Votación carácter a carácter con 3+ frames del mismo formato y prefijo
+  if (candidates.length >= 3) {
+    const latest = candidates[candidates.length - 1];
+    const prefix = latest.slice(0, 6); // "58891/"
+    const sameGroup = candidates.filter((c) => c.length === latest.length && c.startsWith(prefix));
+    if (sameGroup.length >= 3) {
+      const sample = sameGroup.slice(-4);
+      let voted = '';
+      for (let i = 0; i < latest.length; i++) {
+        const counts: Record<string, number> = {};
+        let bestChar = '';
+        let bestCount = 0;
+        for (const s of sample) {
+          const ch = s[i];
+          counts[ch] = (counts[ch] || 0) + 1;
+          if (counts[ch] > bestCount) {
+            bestCount = counts[ch];
+            bestChar = ch;
+          }
+        }
+        // Exigir mayoría clara (>= 2 coincidencias en cada posición)
+        if (bestCount < 2) return null;
+        voted += bestChar;
+      }
+      if (validateSerialFormat(voted)) return voted;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Formatea un Número de Serie en bloques legibles de un vistazo (ej. "58891 / DPAK6 H5RH0 0440")
+ */
+export function formatSerialGrouped(serial: string): string {
+  const clean = (serial || '').trim().toUpperCase();
+  const slashIdx = clean.indexOf('/');
+  if (slashIdx === -1) return clean;
+  const pref = clean.slice(0, slashIdx);
+  const suf = clean.slice(slashIdx + 1);
+  if (suf.length === 14) {
+    return `${pref} / ${suf.slice(0, 5)} ${suf.slice(5, 10)} ${suf.slice(10)}`;
+  }
+  if (suf.length === 9) {
+    return `${pref} / ${suf.slice(0, 4)} ${suf.slice(4)}`;
+  }
+  return `${pref} / ${suf}`;
+}
+
+/**
+ * Analiza un texto obtenido por OCR y extrae instantáneamente el Número de Serie (S/N) de Reloj/Band/Tablet o IMEI.
+ * Optimizado para pantallas OLED de Xiaomi Watch, Smart Band y Tablets donde el número de serie aparece en 1, 2 o 3 líneas:
+ * - Watch:      "58891/DPAK6H5RH0" + "\n0440"       -> "58891/DPAK6H5RH00440"
+ * - Smart Band: "55453/DYAM"       + "\nJQ4TR19230" -> "55453/DYAMJQ4TR19230"
+ * - Tablet:     "75789/05Z400407"                   -> "75789/05Z400407"
  */
 export function findSerialOrImeiInText(rawText: string): ExtractedCode | null {
   if (!rawText) return null;
 
-  // Limpiar artefactos comunes de bordes de relojes circulares
   const cleanedText = rawText
     .replace(/[|\\]/g, '/')
     .replace(/[“”"«»~_]/g, ' ');
 
-  // ---------------------------------------------------------------------------
-  // 1. DETECCIÓN MULTI-LÍNEA (2 O 3 LÍNEAS) PARA RELOJES Y TABLETS
-  // Caso típico en Xiaomi Watch (como 58891/DPAK6H5RH0 \n 0440):
-  // Prefijo 5 dígitos + '/' + parte1 (8-14 chars) + salto de línea + parte2 (2-6 chars)
-  // ---------------------------------------------------------------------------
+  const UI_NOISE_RE = /^(NORMATIVA|ACERCA|NUMERO|SERIE|MODELO|ESTADO|VERSION|SISTEMA|BATERIA)$/i;
+
   const lines = cleanedText
     .split(/[\r\n]+/)
     .map((l) => l.trim())
     .filter(Boolean);
 
+  // ---------------------------------------------------------------------------
+  // 1. DETECCIÓN MULTI-LÍNEA (PRIORIZA UNIR LÍNEA 1 + LÍNEA 2 ANTES DE CORTAR)
+  // ---------------------------------------------------------------------------
   for (let i = 0; i < lines.length; i++) {
     const lineClean = lines[i].replace(/\s+/g, '');
-
-    // Buscar si esta línea contiene el patrón "58891/" o "58891-"
     const prefixSlashMatch = lineClean.match(/([0-9OQIl!ZSBG]{5})[/\-]([A-Z0-9]{0,16})/i);
-    if (prefixSlashMatch) {
-      const rawPref = prefixSlashMatch[1];
-      let firstPart = prefixSlashMatch[2] || '';
+    if (!prefixSlashMatch) continue;
 
-      // 1A. ¿Ya está completo en la misma línea? (ej. 14 chars o 9 chars)
-      if (firstPart.length === 14 || firstPart.length === 9) {
-        const cand = buildValidSerialCandidate(rawPref, firstPart);
-        if (cand) return { value: cand, type: 'SN', rawText };
-      }
+    const rawPref = prefixSlashMatch[1];
+    const firstPart = prefixSlashMatch[2] || '';
 
-      // 1B. Si está partido en la línea siguiente (ej. "58891/DPAK6H5RHO" + siguiente línea "0440")
-      if (i + 1 < lines.length) {
-        // Extraer el primer bloque alfanumérico válido de la siguiente línea (ignorando ruido lateral como "~ 0440 A")
-        const nextLineTokens = lines[i + 1].match(/[A-Z0-9]{2,14}/gi) || [];
-        for (const token of nextLineTokens) {
-          // Evitar palabras de la interfaz como "NORMATIVA"
-          if (/^(NORMATIVA|ACERCA|NUMERO|SERIE|MODELO)$/i.test(token)) continue;
-          const combinedSuffix = firstPart + token;
-          if (combinedSuffix.length >= 9 && combinedSuffix.length <= 16) {
-            const cand = buildValidSerialCandidate(rawPref, combinedSuffix);
-            if (cand) return { value: cand, type: 'SN', rawText };
-          }
-          // También probar recortando a 14 caracteres exactos si la suma se pasó por 1 carácter de ruido
-          if (combinedSuffix.length > 14) {
-            const cand14 = buildValidSerialCandidate(rawPref, combinedSuffix.slice(0, 14));
-            if (cand14) return { value: cand14, type: 'SN', rawText };
+    // 1A. Primero: si ya tiene 14 caracteres exactos en la misma línea
+    if (firstPart.length === 14) {
+      const cand = buildValidSerialCandidate(rawPref, firstPart);
+      if (cand) return { value: cand, type: 'SN', rawText };
+    }
+
+    // 1B. Intentar unir con la siguiente línea (Watch: 10+4=14; Smart Band: 4+10=14)
+    if (i + 1 < lines.length) {
+      const nextLineTokens = (lines[i + 1].match(/[A-Z0-9]{2,14}/gi) || []).filter(
+        (t) => !UI_NOISE_RE.test(t)
+      );
+      for (const token of nextLineTokens) {
+        const combined = firstPart + token;
+        if (combined.length === 14 || combined.length === 9) {
+          const cand = buildValidSerialCandidate(rawPref, combined);
+          if (cand) return { value: cand, type: 'SN', rawText };
+        }
+        // Si se pasó por 1-2 chars de ruido de borde en la 2ª línea
+        if (combined.length > 14 && combined.length <= 16) {
+          const cand14 = buildValidSerialCandidate(rawPref, combined.slice(0, 14));
+          if (cand14) return { value: cand14, type: 'SN', rawText };
+        }
+
+        // 1C. Caso excepcional: partido en 3 líneas (Smart Band muy estrecha)
+        if (combined.length < 14 && i + 2 < lines.length) {
+          const thirdTokens = (lines[i + 2].match(/[A-Z0-9]{2,10}/gi) || []).filter(
+            (t) => !UI_NOISE_RE.test(t)
+          );
+          for (const t3 of thirdTokens) {
+            const combined3 = combined + t3;
+            if (combined3.length === 14) {
+              const cand3 = buildValidSerialCandidate(rawPref, combined3);
+              if (cand3) return { value: cand3, type: 'SN', rawText };
+            }
           }
         }
       }
+    }
 
-      // 1C. Si incluso sin segunda línea tiene entre 9 y 15 caracteres válidos
-      if (firstPart.length >= 9) {
-        const cand = buildValidSerialCandidate(rawPref, firstPart);
-        if (cand) return { value: cand, type: 'SN', rawText };
-      }
+    // 1D. Solo si NO formó 14 chars con la línea siguiente, aceptar tablet compacta de 9 chars exactos
+    if (firstPart.length === 9) {
+      const cand9 = buildValidSerialCandidate(rawPref, firstPart);
+      if (cand9) return { value: cand9, type: 'SN', rawText };
     }
   }
 
   // ---------------------------------------------------------------------------
-  // 2. EXPRESIÓN REGULAR GLOBAL SOBRE TEXTO MULTILÍNEA (CON POSIBLE CORTE INTERMEDIO)
-  // Captura: 5 dígitos + '/' + (bloque 1 de 4 a 14 chars) + (espacio/salto opcional + bloque 2 de 0 a 10 chars)
+  // 2. EXPRESIÓN REGULAR GLOBAL MULTILÍNEA (ADMITE LETRAS Y DÍGITOS EN LÍNEA 2)
   // ---------------------------------------------------------------------------
-  const splitSerialRegex = /([0-9OQIl!ZSBG]{5})\s*[/\-]\s*([A-Z0-9]{4,14})(?:[\s\r\n~—\-]*([0-9OIl]{2,8}))?/gi;
+  const splitSerialRegex =
+    /([0-9OQIl!ZSBG]{5})\s*[/\-]\s*([A-Z0-9]{3,14})(?:[\s\r\n~—\-]+([A-Z0-9]{2,11}))?/gi;
   let match: RegExpExecArray | null;
   while ((match = splitSerialRegex.exec(cleanedText)) !== null) {
     const rawPref = match[1];
     const part1 = match[2] || '';
-    const part2 = match[3] || '';
+    const part2 = match[3] && !UI_NOISE_RE.test(match[3]) ? match[3] : '';
 
-    // Probar uniendo parte 1 + parte 2 (caso partido en 2 líneas: 10 chars + 4 dígitos = 14 chars)
     if (part2) {
       const joined = part1 + part2;
-      const candJoined = buildValidSerialCandidate(rawPref, joined);
+      const candJoined = buildValidSerialCandidate(
+        rawPref,
+        joined.length > 14 && joined.length <= 16 ? joined.slice(0, 14) : joined
+      );
       if (candJoined) return { value: candJoined, type: 'SN', rawText };
     }
 
-    // Probar solo con parte 1
     const candSingle = buildValidSerialCandidate(rawPref, part1);
     if (candSingle) return { value: candSingle, type: 'SN', rawText };
   }
 
   // ---------------------------------------------------------------------------
-  // 3. VARIANTE ULTRA-COMPACTA (ELIMINANDO ESPACIOS Y SALTOS)
-  // ---------------------------------------------------------------------------
-  const compact = cleanedText.replace(/[^A-Z0-9/\-]/gi, '').toUpperCase();
-  const compactMatch = compact.match(/([0-9OQIl!ZSBG]{5})[/\-]([A-Z0-9]{9,15})/i);
-  if (compactMatch) {
-    const cand = buildValidSerialCandidate(compactMatch[1], compactMatch[2].slice(0, 14));
-    if (cand) return { value: cand, type: 'SN', rawText };
-  }
-
-  // ---------------------------------------------------------------------------
-  // 4. BÚSQUEDA DE IMEIs DE 15 DÍGITOS (CON VALIDACIÓN MATEMÁTICA LUHN)
+  // 3. BÚSQUEDA DE IMEIs DE 15 DÍGITOS (CON VALIDACIÓN MATEMÁTICA LUHN)
   // ---------------------------------------------------------------------------
   const normalized = cleanedText.toUpperCase().replace(/[\r\n]+/g, ' ');
   const candidateDigits = normalized.match(/\b\d{15}\b/g);
@@ -206,7 +278,6 @@ export function findSerialOrImeiInText(rawText: string): ExtractedCode | null {
     }
   }
 
-  // También permitir IMEI o Serial de 15 dígitos aunque esté separado por espacios
   const digitsOnly = cleanedText.replace(/\D/g, '');
   if (digitsOnly.length >= 15) {
     for (let i = 0; i <= digitsOnly.length - 15; i++) {
@@ -237,7 +308,7 @@ class OcrService {
         await worker.setParameters({
           tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
           tessedit_char_whitelist:
-            '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz/- \n\r'
+            '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/- \n\r'
         });
         this.worker = worker;
         this.isInitializing = false;
