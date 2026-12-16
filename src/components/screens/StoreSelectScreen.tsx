@@ -6,6 +6,8 @@ import {
   ACTIVE_IMPLANTATION_CAMPAIGN,
   hasActiveImplantationCampaign
 } from '../../data/implantationCampaignData';
+import { getPositionsForSpace } from '../../data/defaultData';
+import { getStorePosmConfig } from '../../data/storePosmData';
 import { RetailerLogo } from '../RetailerLogos';
 import { SaleslandLogo, XiaomiLogo } from '../SaleslandBrandLogos';
 import { 
@@ -142,6 +144,206 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
   // Filtrado RBAC estricto según rol del usuario con fallback a catálogo de tiendas y sanitización
   const storeCatalog = (stores && stores.length > 0 ? stores : DbService.getStores()).map(s => DbService.sanitizeStore(s));
   const accessibleStores = AuthService.filterStoresForUser(currentUser, storeCatalog);
+
+  // Prototipo de entrada dedicada "Mi Tienda" — de momento activo solo para promotores con Media Tarragona (MIESO00043)
+  const isTarragonaSingleStoreView =
+    accessibleStores.length === 1 &&
+    accessibleStores[0].tiendaId.trim().toUpperCase() === 'MIESO00043';
+
+  if (isTarragonaSingleStoreView) {
+    const myStore = accessibleStores[0];
+    const latestAudit = DbService.getLatestAuditForStore(myStore.tiendaId);
+    const isCampaignActive = hasActiveImplantationCampaign(myStore);
+    const firstName = (currentUser?.nombre || 'Promotor').trim().split(/\s+/)[0];
+    const posmCfg = getStorePosmConfig(myStore.tiendaId);
+
+    // Espacios unificados reales de la tienda (Mesa 1, Mesa 2, Wall, POSM)
+    const spaceChips: string[] = [];
+    (myStore.availableSpaces || []).forEach((sp) => {
+      const u = sp.toUpperCase();
+      const label = u.includes('MESA 1')
+        ? 'Mesa 1'
+        : u.includes('MESA 2')
+        ? 'Mesa 2'
+        : u.includes('MESA 3')
+        ? 'Mesa 3'
+        : u.includes('WALL') && !u.includes('MINIWALL')
+        ? 'Wall'
+        : u.includes('MINIWALL')
+        ? 'MiniWall'
+        : sp;
+      if (!spaceChips.includes(label)) spaceChips.push(label);
+    });
+    if (posmCfg && posmCfg.elementos.length > 0 && !spaceChips.includes('POSM')) {
+      spaceChips.push(`POSM (${posmCfg.elementos.length})`);
+    }
+
+    // Conteo real de posiciones a auditar
+    const realTotalPositions = (myStore.availableSpaces || []).reduce((acc, sp) => {
+      return acc + getPositionsForSpace(myStore.tipoEspacioId, sp, myStore).length;
+    }, 0) || myStore.totalPuestos;
+
+    const statusBadge = latestAudit
+      ? latestAudit.incidenciasCount > 0
+        ? { label: 'Con Incidencias', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
+        : { label: 'Auditada', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+      : { label: 'Pendiente', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+
+    return (
+      <div className="flex flex-col min-h-[calc(100vh-4rem)] sm:min-h-[600px] bg-slate-50">
+        {/* Cabecera personalizada de Promotor */}
+        <div className="bg-gradient-to-r from-[#072431] via-[#104a60] to-[#0a3343] px-4 sm:px-6 py-4 text-white flex items-center justify-between shadow-md">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              onClick={onBack}
+              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer shrink-0"
+              title="Cambiar usuario / Salir"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-[#00c4cc] block">
+                Mi Tienda Asignada
+              </span>
+              <h2 className="text-base sm:text-lg font-black tracking-tight text-white truncate">
+                Hola, {firstName}
+              </h2>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden sm:block">
+              <SaleslandLogo className="h-7" />
+            </div>
+            <div className="px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 backdrop-blur-sm">
+              <XiaomiLogo size={24} />
+            </div>
+          </div>
+        </div>
+
+        {/* Contenido principal centrado y limpio */}
+        <div className="flex-1 flex flex-col justify-center px-4 sm:px-6 py-6 max-w-lg mx-auto w-full space-y-5">
+          {/* Tarjeta protagonista de su tienda */}
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 sm:p-6 space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl px-3.5 py-2 inline-flex items-center justify-center">
+                <RetailerLogo retailer={myStore.retailer} className="h-6" />
+              </div>
+              <span className={`text-[11px] font-black px-3 py-1 rounded-full border ${statusBadge.cls}`}>
+                {statusBadge.label}
+              </span>
+            </div>
+
+            <div>
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight">
+                {myStore.nombreTienda}
+              </h1>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 mt-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#009ca6]" />
+                <span>{myStore.zona}</span>
+                <span>•</span>
+                <span className="font-mono text-slate-400">{myStore.tiendaId}</span>
+              </div>
+            </div>
+
+            {/* Espacios y puestos reales */}
+            <div className="pt-4 border-t border-slate-100 space-y-2.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-slate-500 uppercase tracking-wider text-[10px]">
+                  Espacios en tienda
+                </span>
+                <span className="font-black text-[#104a60] flex items-center gap-1">
+                  <Layers className="w-3.5 h-3.5 text-[#009ca6]" />
+                  {realTotalPositions} puestos
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {spaceChips.map((chip) => (
+                  <span
+                    key={chip}
+                    className="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold border border-slate-200/70"
+                  >
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Resumen compacto si ya completó una auditoría en este ciclo */}
+            {latestAudit && (
+              <div className="bg-sky-50/80 border border-sky-200/80 rounded-2xl p-3.5 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="block text-[10px] font-extrabold uppercase tracking-wider text-sky-700">
+                    Última auditoría enviada
+                  </span>
+                  <span className="font-bold text-slate-700">{latestAudit.fechaHora}</span>
+                </div>
+                <div className="flex items-center gap-2 font-black text-[11px]">
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">
+                    {latestAudit.okCount} OK
+                  </span>
+                  {latestAudit.incidenciasCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-rose-100 text-rose-800">
+                      {latestAudit.incidenciasCount} Inc.
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Acción principal directa en 1 toque (sin modal intermedio) */}
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => handleChooseWorkflow(myStore, 'clean_audit')}
+                className="w-full bg-gradient-to-r from-[#009ca6] to-[#104a60] hover:brightness-110 active:scale-[0.98] text-white font-black py-4 px-5 rounded-2xl shadow-lg shadow-[#009ca6]/25 transition flex items-center justify-between cursor-pointer"
+              >
+                <span className="flex items-center gap-3 text-sm sm:text-base">
+                  <ClipboardCheck className="w-5 h-5 text-teal-200 shrink-0" />
+                  <span>Iniciar Auditoría Completa</span>
+                </span>
+                <ChevronRight className="w-5 h-5 shrink-0" />
+              </button>
+
+              {latestAudit && (
+                <button
+                  type="button"
+                  onClick={() => handleChooseWorkflow(myStore, 'view_summary')}
+                  className="w-full bg-white hover:bg-slate-50 active:scale-[0.98] border border-slate-200 text-[#104a60] font-bold py-3 px-4 rounded-2xl transition flex items-center justify-between text-xs cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <RotateCcw className="w-4 h-4 text-[#009ca6]" />
+                    <span>Ver resumen / Modificar última auditoría</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </button>
+              )}
+
+              {isCampaignActive && (
+                <button
+                  type="button"
+                  onClick={() => handleChooseWorkflow(myStore, 'new_implantation')}
+                  className="w-full bg-orange-50 hover:bg-orange-100 border-2 border-[#ff6900]/40 text-[#ff6900] font-black py-3.5 px-4 rounded-2xl transition flex items-center justify-between text-xs sm:text-sm cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4" />
+                    <span>Nueva Implantación · {ACTIVE_IMPLANTATION_CAMPAIGN}</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Pie corporativo limpio (sin "44 centros asignados") */}
+        <div className="px-6 py-3.5 bg-white border-t border-slate-200/80 flex items-center justify-center gap-2.5 text-[11px] text-slate-400">
+          <span>Salesland Retail</span>
+          <span>•</span>
+          <span className="text-[#ff6900] font-bold">Xiaomi España</span>
+        </div>
+      </div>
+    );
+  }
 
   // 1. Filtrado inteligente en tiempo real sobre el catálogo accesible
   const searchMatchedStores = accessibleStores.filter(s => isStoreMatch(s, searchTerm));
