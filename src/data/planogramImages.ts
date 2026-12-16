@@ -54,6 +54,9 @@ export const PLANOGRAM_IMAGES = {
   t1InvClipTtM1C1: './images/tables/t1_inv_clip_tt_m1_c1.jpg',
   t1InvNoClipTtM1C1: './images/tables/t1_inv_noclip_tt_m1_c1.jpg',
   t1InvTtM1C2: './images/tables/t1_inv_tt_m1_c2.jpg',
+  // Media Girona (Table 3 con Top Table en Mesa 1)
+  mmGironaM1C1: './images/tables/mm_girona_m1_c1.jpg',
+  mmGironaM1C2: './images/tables/mm_girona_m1_c2.jpg',
   // Base / genéricos
   table2Mesa1Cara1: './images/tables/table2_mesa1_cara1_xiaomi18_render.jpg',
   table2Mesa1Cara1Xiaomi18: './images/tables/table2_mesa1_cara1_xiaomi18_render.jpg',
@@ -114,6 +117,11 @@ export const getStoreSpecificPlanogramImage = (
       if (isM2) return isCara2 ? PLANOGRAM_IMAGES.mmDiagmarM2C2 : PLANOGRAM_IMAGES.mmDiagmarM2C1;
       if (isM3) return isCara2 ? PLANOGRAM_IMAGES.mmDiagmarM3C2 : PLANOGRAM_IMAGES.mmDiagmarM3C1;
       if (isMiniwall) return PLANOGRAM_IMAGES.mmDiagmarMiniwall;
+      return null;
+    case 'MIESD00182': // Media Girona (3 Mesas: Mesa 1 propia con Top Table; Mesa 2 y 3 reutilizan Diagonal Mar)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmGironaM1C2 : PLANOGRAM_IMAGES.mmGironaM1C1;
+      if (isM2) return isCara2 ? PLANOGRAM_IMAGES.mmDiagmarM2C2 : PLANOGRAM_IMAGES.mmDiagmarM2C1;
+      if (isM3) return isCara2 ? PLANOGRAM_IMAGES.mmDiagmarM3C2 : PLANOGRAM_IMAGES.mmDiagmarM3C1;
       return null;
     case 'MIESD02181': // MM Vilanova (invertida, comparte M1 y M2C1 y Wall con Sant Cugat)
       if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmVilScM1C2 : PLANOGRAM_IMAGES.mmVilScM1C1;

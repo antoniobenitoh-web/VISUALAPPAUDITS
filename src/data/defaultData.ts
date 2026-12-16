@@ -3799,7 +3799,7 @@ export const getPositionsForSpace = (
     ];
 
     const c1Items =
-      storeIdUpper === 'MIESS00026'
+      storeIdUpper === 'MIESS00026' || storeIdUpper === 'MIESD00182'
         ? DIAGMAR_M2_C1_ITEMS
         : storeIdUpper === 'MIESD00187' || storeIdUpper === 'MIESD00174'
         ? LLEIDA_M2_C1_ITEMS
@@ -3817,7 +3817,7 @@ export const getPositionsForSpace = (
         ? TABLE2_MESA2_PAD8PRO_CARA1_ITEMS
         : TABLE2_MESA2_CARA1_ITEMS;
     const c2Items =
-      storeIdUpper === 'MIESS00026'
+      storeIdUpper === 'MIESS00026' || storeIdUpper === 'MIESD00182'
         ? DIAGMAR_M2_C2_ITEMS
         : isMirroredT2Store
         ? MIRRORED_M2_C2_ITEMS
@@ -3885,18 +3885,27 @@ export const getPositionsForSpace = (
     }));
   }
 
-  // Media Diagonal Mar (MIESS00026) — Mesa 3 (Tablets + Relojes calibrados a mm_diagmar_m3_c1.jpg y mm_diagmar_m3_c2.jpg)
+  // Media Diagonal Mar (MIESS00026) y Media Girona (MIESD00182) — Mesa 3 (Tablets + Relojes)
+  // Media Girona incluye Xiaomi Pad 8 Pro en P01 (P01 Pad 8 Pro, P02 Pad 8, P03 Redmi Pad 2 Pro, P04 Redmi Pad 2 Pro)
   const isMesa3 = mesaId.includes('MESA 3');
   const storeIdForM3 = (typeof storeOrId === 'string' ? storeOrId : storeOrId?.tiendaId || '').trim().toUpperCase();
-  if (isMesa3 && storeIdForM3 === 'MIESS00026') {
+  if (isMesa3 && (storeIdForM3 === 'MIESS00026' || storeIdForM3 === 'MIESD00182')) {
     const isCara2 = mesaId.includes('Cara 2') || mesaId.includes('Cara B');
     const isCara1 = mesaId.includes('Cara 1') || mesaId.includes('Cara A');
-    const DIAGMAR_M3_C1_ITEMS = [
-      { pos: 1, device: 'Xiaomi Pad 8', dummy: false, category: 'Tablet' as ProductCategory, pinX: 18.0, pinY: 49.0 },
-      { pos: 2, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 41.2, pinY: 49.0 },
-      { pos: 3, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 59.6, pinY: 49.0 },
-      { pos: 4, device: 'Redmi Pad 2', dummy: false, category: 'Tablet' as ProductCategory, pinX: 81.8, pinY: 49.0 }
-    ];
+    const isGironaM3 = storeIdForM3 === 'MIESD00182';
+    const DIAGMAR_M3_C1_ITEMS = isGironaM3
+      ? [
+          { pos: 1, device: 'Xiaomi Pad 8 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 18.0, pinY: 49.0 },
+          { pos: 2, device: 'Xiaomi Pad 8', dummy: false, category: 'Tablet' as ProductCategory, pinX: 41.2, pinY: 49.0 },
+          { pos: 3, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 59.6, pinY: 49.0 },
+          { pos: 4, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 81.8, pinY: 49.0 }
+        ]
+      : [
+          { pos: 1, device: 'Xiaomi Pad 8', dummy: false, category: 'Tablet' as ProductCategory, pinX: 18.0, pinY: 49.0 },
+          { pos: 2, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 41.2, pinY: 49.0 },
+          { pos: 3, device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 59.6, pinY: 49.0 },
+          { pos: 4, device: 'Redmi Pad 2', dummy: false, category: 'Tablet' as ProductCategory, pinX: 81.8, pinY: 49.0 }
+        ];
     const DIAGMAR_M3_C2_ITEMS = [
       { pos: 1, device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 16.4, pinY: 49.0 },
       { pos: 2, device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 21.0, pinY: 49.0 },

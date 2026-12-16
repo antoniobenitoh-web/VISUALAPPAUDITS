@@ -929,8 +929,8 @@ export const getImplantationPositionSpecsForStore = (
     ];
   }
 
-  // Media Diagonal Mar (MIESS00026) — Table 3 Mesa 1 Cara 1 calibrada a su render 3D
-  if (storeIdUpper === 'MIESS00026') {
+  // Media Diagonal Mar (MIESS00026) y Media Girona (MIESD00182) — Table 3 Mesa 1 Cara 1 calibrada a sus renders 3D
+  if (storeIdUpper === 'MIESS00026' || storeIdUpper === 'MIESD00182') {
     return [
       { pos: 1, device: 'Xiaomi 18 Pro Max', color: p1Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy', dummy: p1Dummy, category: 'Smartphone', pinX: 17.2, pinY: 49.0, isNewInstall: true },
       { pos: 2, device: 'Xiaomi 18 Pro Max', color: p2Dummy ? 'Red / Burgundy (Maqueta)' : 'Red / Burgundy', dummy: p2Dummy, category: 'Smartphone', pinX: 23.6, pinY: 49.0, isNewInstall: true },
