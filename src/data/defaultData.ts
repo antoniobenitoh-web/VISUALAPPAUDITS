@@ -3473,6 +3473,46 @@ export const getPositionsForSpace = (
     const storeIdUpper = (typeof storeOrId === 'string' ? storeOrId : storeOrId?.tiendaId || '').trim().toUpperCase();
     let pCara2Post: PlanogramPosition[] = [];
     if (
+      storeIdUpper === 'MIESD00114' ||
+      storeIdUpper === 'MIESD00076' ||
+      storeIdUpper === 'MIESD00177' ||
+      storeIdUpper === 'MIESM00438'
+    ) {
+      // Table 1 invertida — Mesa 1 Cara 2 (10 puestos derecha -> izquierda)
+      const startC2 = pCara1Post.length + 1;
+      const t1InvC2 = [
+        { device: 'Redmi Pad 2', dummy: false, category: 'Tablet' as ProductCategory, pinX: 85.8, pinY: 49.0 },
+        { device: 'Redmi 17 4G', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 76.8, pinY: 49.0 },
+        { device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 66.2, pinY: 49.0 },
+        { device: 'Redmi 17 5G', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 56.0, pinY: 49.0 },
+        { device: 'Xiaomi Pad 8', dummy: false, category: 'Tablet' as ProductCategory, pinX: 44.6, pinY: 49.0 },
+        { device: 'Redmi Note 17 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 36.4, pinY: 49.0 },
+        { device: 'Redmi Buds 8', dummy: true, category: 'Audio' as ProductCategory, pinX: 27.4, pinY: 49.0 },
+        { device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 22.6, pinY: 49.0 },
+        { device: 'Redmi Note 17 Pro 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 18.0, pinY: 49.0 },
+        { device: 'Redmi Note 17 Pro 5G Blue', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 13.4, pinY: 49.0 }
+      ];
+      pCara2Post = t1InvC2.map((item, index) => {
+        const posNum = startC2 + index;
+        return {
+          id: `${tipoEspacioId}-${mesaId.replace(/\s+/g, '_')}-P${posNum}`,
+          tipoEspacioId,
+          mesaId,
+          cara: 'Cara 2',
+          posicionNumero: posNum,
+          categoria: item.category,
+          modeloOficial: item.device,
+          colorOficial: 'Estándar Oficial',
+          esDummy: item.dummy,
+          requiereImei: !item.dummy,
+          pinX: item.pinX,
+          pinY: item.pinY,
+          x: (index - t1InvC2.length / 2) * 0.35,
+          y: 0.78,
+          z: 0.35
+        };
+      });
+    } else if (
       storeIdUpper === 'MIESD00187' ||
       storeIdUpper === 'MIESD00175' ||
       storeIdUpper === 'MIESD02181' ||

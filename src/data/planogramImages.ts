@@ -48,6 +48,12 @@ export const PLANOGRAM_IMAGES = {
   mmZgzGcM1C2: './images/tables/mm_zgz_gc_m1_c2.jpg',
   mmZgzGcM2C1: './images/tables/mm_zgz_gc_m2_c1.jpg',
   mmZgzGcM2C2: './images/tables/mm_zgz_gc_m2_c2.jpg',
+  // Table 1 invertidas (derecha -> izquierda): ECI Can Dragó, ECI Sabadell, Media Mataró, Media Girona 3
+  t1InvClipNoTtM1C1: './images/tables/t1_inv_clip_nott_m1_c1.jpg',
+  t1InvNoTtM1C2: './images/tables/t1_inv_nott_m1_c2.jpg',
+  t1InvClipTtM1C1: './images/tables/t1_inv_clip_tt_m1_c1.jpg',
+  t1InvNoClipTtM1C1: './images/tables/t1_inv_noclip_tt_m1_c1.jpg',
+  t1InvTtM1C2: './images/tables/t1_inv_tt_m1_c2.jpg',
   // Base / genéricos
   table2Mesa1Cara1: './images/tables/table2_mesa1_cara1_xiaomi18_render.jpg',
   table2Mesa1Cara1Xiaomi18: './images/tables/table2_mesa1_cara1_xiaomi18_render.jpg',
@@ -152,8 +158,18 @@ export const getStoreSpecificPlanogramImage = (
       if (isM2) return isCara2 ? PLANOGRAM_IMAGES.lleidaM2C2 : PLANOGRAM_IMAGES.lleidaM2C1;
       if (isWall) return PLANOGRAM_IMAGES.wallX183d;
       return null;
-    case 'MIESD00114': // ECI Can Dragó (Wall 3D ya listo; pendiente Mesa 1 invertida)
+    case 'MIESD00114': // ECI Can Dragó (Table 1 Con Clip Sin Top Table invertida + Wall 3D)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.t1InvNoTtM1C2 : PLANOGRAM_IMAGES.t1InvClipNoTtM1C1;
       if (isWall) return PLANOGRAM_IMAGES.wallX183d;
+      return null;
+    case 'MIESD00076': // ECI Sabadell (Table 1 Con Clip Sin Top Table invertida)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.t1InvNoTtM1C2 : PLANOGRAM_IMAGES.t1InvClipNoTtM1C1;
+      return null;
+    case 'MIESD00177': // Media Mataró (Table 1 Con Clip Con Top Table invertida)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.t1InvTtM1C2 : PLANOGRAM_IMAGES.t1InvClipTtM1C1;
+      return null;
+    case 'MIESM00438': // Media Girona 3 (Table 1 Sin Clip Con Top Table invertida)
+      if (isM1) return isCara2 ? PLANOGRAM_IMAGES.t1InvTtM1C2 : PLANOGRAM_IMAGES.t1InvNoClipTtM1C1;
       return null;
     default:
       return null;
