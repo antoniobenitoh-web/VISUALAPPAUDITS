@@ -214,8 +214,8 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
             <div className="hidden sm:block">
               <SaleslandLogo className="h-7" />
             </div>
-            <div className="px-2.5 py-1.5 rounded-xl bg-white/10 border border-white/15 backdrop-blur-sm">
-              <XiaomiLogo size={24} />
+            <div className="px-2 py-1 rounded-xl bg-white/10 border border-white/15 backdrop-blur-sm">
+              <XiaomiLogo className="w-7 h-7" />
             </div>
           </div>
         </div>
@@ -226,7 +226,7 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-5 sm:p-6 space-y-5">
             <div className="flex items-start justify-between gap-3">
               <div className="bg-slate-50 border border-slate-200/80 rounded-2xl px-3.5 py-2 inline-flex items-center justify-center">
-                <RetailerLogo retailer={myStore.retailer} className="h-6" />
+                <RetailerLogo id={myStore.retailer} variant="card" />
               </div>
               <span className={`text-[11px] font-black px-3 py-1 rounded-full border ${statusBadge.cls}`}>
                 {statusBadge.label}
