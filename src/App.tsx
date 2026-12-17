@@ -527,6 +527,12 @@ export const App: React.FC = () => {
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
+        currentUser={currentUser}
+        assignedStoreName={stores.find((s) => s.tiendaId === currentUser.tiendaAsignadaId)?.nombreTienda}
+        onLogout={() => {
+          setSelectedStore(null);
+          setCurrentStep('welcome');
+        }}
       />
 
       {/* Notificación y Banner para instalar como App en smartphone */}
