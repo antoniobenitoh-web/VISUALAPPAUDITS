@@ -37,6 +37,7 @@ export const PLANOGRAM_IMAGES = {
   mmVilanovaM2C2: './images/tables/mm_vilanova_m2_c2.jpg',
   mmSantcugatM2C2: './images/tables/mm_santcugat_m2_c2.jpg',
   wallX183d: './images/tables/wall_x18_3d.jpg',
+  mmFontanellaWall: './images/tables/mm_fontanella_wall.jpg',
   mmGavaM1C1: './images/tables/mm_gava_m1_c1.jpg',
   mmGavaM1C2: './images/tables/mm_gava_m1_c2.jpg',
   eciZgzM1C1: './images/tables/eci_zgz_m1_c1.jpg',
@@ -169,10 +170,10 @@ export const getStoreSpecificPlanogramImage = (
       if (isM2) return isCara2 ? PLANOGRAM_IMAGES.mmVilanovaM2C2 : PLANOGRAM_IMAGES.mmVilScM2C1;
       if (isWall) return PLANOGRAM_IMAGES.wallX183d;
       return null;
-    case 'MIESD00174': // Media Barcelona 5 Fontanella (Table 2 Con Clip Con Pad 8 Pro + Wall, der -> izq)
+    case 'MIESD00174': // Media Barcelona 5 Fontanella (Table 2 Con Clip Con Pad 8 Pro + Wall propio, der -> izq)
       if (isM1) return isCara2 ? PLANOGRAM_IMAGES.mmVilScM1C2 : PLANOGRAM_IMAGES.mmVilScM1C1;
       if (isM2) return isCara2 ? PLANOGRAM_IMAGES.lleidaM2C2 : PLANOGRAM_IMAGES.lleidaM2C1;
-      if (isWall) return PLANOGRAM_IMAGES.wallX183d;
+      if (isWall) return PLANOGRAM_IMAGES.mmFontanellaWall;
       return null;
     case 'MIESD00114': // ECI Can Dragó (Table 1 Con Clip Sin Top Table invertida + Wall 3D)
       if (isM1) return isCara2 ? PLANOGRAM_IMAGES.t1InvNoTtM1C2 : PLANOGRAM_IMAGES.t1InvClipNoTtM1C1;

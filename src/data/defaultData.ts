@@ -3440,6 +3440,9 @@ export const getPositionsForSpace = (
   // Planograma oficial X18 para WALL (actualizado con Xiaomi Smart Band 11 en P09 y Xiaomi Smart Band 10 Pro en P11)
   if (isWall && useX18Planogram && hasWallInCampaign(storeOrId)) {
     const wallSpecs = getImplantationWallSpecs();
+    const wallStoreId = (typeof storeOrId === 'string' ? storeOrId : storeOrId?.tiendaId || '').trim().toUpperCase();
+    const fontanellaWallXs = [30.2, 33.2, 36.2, 48.6, 51.4, 54.4, 61.6, 71.5, 74.6, 79.8, 82.8];
+    const isFontanellaWall = wallStoreId === 'MIESD00174';
     return wallSpecs.map((item, index) => ({
       id: `${tipoEspacioId}-${mesaId.replace(/\s+/g, '_')}-P${item.pos}`,
       tipoEspacioId,
@@ -3451,8 +3454,8 @@ export const getPositionsForSpace = (
       colorOficial: item.color,
       esDummy: item.dummy,
       requiereImei: !item.dummy,
-      pinX: item.pinX,
-      pinY: item.pinY,
+      pinX: isFontanellaWall && fontanellaWallXs[index] !== undefined ? fontanellaWallXs[index] : item.pinX,
+      pinY: isFontanellaWall ? 60.5 : item.pinY,
       x: (index - wallSpecs.length / 2) * 0.35,
       y: 0.78,
       z: 0
