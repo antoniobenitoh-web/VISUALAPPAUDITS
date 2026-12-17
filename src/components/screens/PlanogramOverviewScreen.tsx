@@ -341,7 +341,12 @@ export const PlanogramOverviewScreen: React.FC<PlanogramOverviewScreenProps> = (
   if (storeSpecificBg) {
     bgImage = storeSpecificBg;
   } else if (isLinealActive) {
-    bgImage = PLANOGRAM_IMAGES.linealSmartwatchImg;
+    const linealCount = store.linealWearablesCount || positions.length;
+    if (linealCount === 9) bgImage = PLANOGRAM_IMAGES.lineal9Img;
+    else if (linealCount === 8) bgImage = PLANOGRAM_IMAGES.lineal8Img;
+    else if (linealCount === 7) bgImage = PLANOGRAM_IMAGES.lineal7Img;
+    else if (linealCount === 6) bgImage = PLANOGRAM_IMAGES.lineal6Img;
+    else bgImage = PLANOGRAM_IMAGES.linealSmartwatchImg;
   } else if (isMiniWallActive) {
     bgImage = isMiniwallX17 ? PLANOGRAM_IMAGES.miniwallX17Img : PLANOGRAM_IMAGES.miniwallImg;
   } else if (isWallActive) {

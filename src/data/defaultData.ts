@@ -2804,7 +2804,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     },
     {
       "pos": 2,
-      "device": "Xiaomi Watch S4 47MM Black",
+      "device": "Xiaomi Watch 5 Black",
       "dummy": false,
       "category": "Wearable"
     },
@@ -2822,7 +2822,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     },
     {
       "pos": 5,
-      "device": "Xiaomi Smart Band 10",
+      "device": "Xiaomi Watch S5 41MM",
       "dummy": false,
       "category": "Wearable"
     },
@@ -2846,7 +2846,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     },
     {
       "pos": 9,
-      "device": "Xiaomi Smart Band 9 active",
+      "device": "Xiaomi Smart Band 11",
       "dummy": false,
       "category": "Wearable"
     }
@@ -2854,7 +2854,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
   "L. Wearables_8.0": [
     {
       "pos": 1,
-      "device": "Xiaomi Watch S4 41MM Green",
+      "device": "Xiaomi Watch S5 41MM",
       "dummy": false,
       "category": "Wearable"
     },
@@ -2872,7 +2872,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     },
     {
       "pos": 4,
-      "device": "Xiaomi Smart Band 10",
+      "device": "Xiaomi Watch 5",
       "dummy": false,
       "category": "Wearable"
     },
@@ -2896,7 +2896,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     },
     {
       "pos": 8,
-      "device": "Xiaomi Smart Band 9 active",
+      "device": "Xiaomi Smart Band 11",
       "dummy": false,
       "category": "Wearable"
     }
@@ -2904,13 +2904,13 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
   "L. Wearables_7.0": [
     {
       "pos": 1,
-      "device": "Xiaomi Watch S4 41MM",
+      "device": "Xiaomi Watch S5 41MM",
       "dummy": false,
       "category": "Wearable"
     },
     {
       "pos": 2,
-      "device": "Xiaomi Watch S4 47MM",
+      "device": "Xiaomi Watch 5",
       "dummy": false,
       "category": "Wearable"
     },
@@ -2940,7 +2940,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     },
     {
       "pos": 7,
-      "device": "Xiaomi Smart Band 9 active",
+      "device": "Xiaomi Smart Band 11",
       "dummy": false,
       "category": "Wearable"
     }
@@ -2960,7 +2960,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     },
     {
       "pos": 3,
-      "device": "Xiaomi Watch S4 41MM",
+      "device": "Xiaomi Watch S5 41MM",
       "dummy": false,
       "category": "Wearable"
     },
@@ -2972,7 +2972,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     },
     {
       "pos": 5,
-      "device": "Xiaomi Smart Band 10",
+      "device": "Xiaomi Smart Band 11",
       "dummy": false,
       "category": "Wearable"
     },
@@ -3048,7 +3048,7 @@ export const REAL_PLANOGRAMS_DATA: Record<string, Array<{ pos: number; device: s
     },
     {
       "pos": 6,
-      "device": "Xiaomi Smart Band 10 Black",
+      "device": "Xiaomi Smart Band 11",
       "dummy": false,
       "category": "Wearable"
     }
@@ -3299,59 +3299,58 @@ export const getPositionsForSpace = (
     { pinX: 62.6, pinY: 67.5 }  // 4. Redmi Pad 2 (Tablet derecha)
   ];
 
-  // Coordenadas calibradas alternas para Lineal Wearables:
-  // Arriba: impares (1, 3, 5, 7, 9)
-  // Abajo: pares (2, 4, 6, 8)
+  // Coordenadas calibradas lineales (balda superior izq -> der, luego balda inferior izq -> der)
+  // Ajustadas a los nuevos renders lineal_9.jpg, lineal_8.jpg, lineal_7.jpg y lineal_6.jpg
   const LINEAL_PINS_MAP: Record<number, Array<{ pinX: number; pinY: number }>> = {
-    // 9 posiciones: 5 balda superior (1, 3, 5, 7, 9), 4 balda inferior (2, 4, 6, 8)
+    // 9 posiciones: arriba (1, 2, 3, 4, 5), abajo (6, 7, 8, 9)
     9: [
-      { pinX: 21.0, pinY: 47.5 }, // Pos 1: Arriba 1 (Reloj)
-      { pinX: 21.5, pinY: 79.5 }, // Pos 2: Abajo 1 (Reloj)
-      { pinX: 35.0, pinY: 47.5 }, // Pos 3: Arriba 2 (Reloj)
-      { pinX: 37.0, pinY: 79.5 }, // Pos 4: Abajo 2 (Reloj)
-      { pinX: 53.0, pinY: 47.5 }, // Pos 5: Arriba 3 (Banda)
-      { pinX: 53.5, pinY: 79.5 }, // Pos 6: Abajo 3 (Banda)
-      { pinX: 67.5, pinY: 47.5 }, // Pos 7: Arriba 4 (Banda)
-      { pinX: 69.5, pinY: 79.5 }, // Pos 8: Abajo 4 (Banda)
-      { pinX: 81.5, pinY: 47.5 }  // Pos 9: Arriba 5 (Banda)
+      { pinX: 21.0, pinY: 48.0 }, // Pos 1: Arriba 1
+      { pinX: 35.2, pinY: 48.0 }, // Pos 2: Arriba 2
+      { pinX: 53.2, pinY: 48.0 }, // Pos 3: Arriba 3
+      { pinX: 68.0, pinY: 48.0 }, // Pos 4: Arriba 4
+      { pinX: 82.0, pinY: 48.0 }, // Pos 5: Arriba 5
+      { pinX: 20.5, pinY: 81.5 }, // Pos 6: Abajo 1
+      { pinX: 37.0, pinY: 81.5 }, // Pos 7: Abajo 2
+      { pinX: 53.8, pinY: 81.5 }, // Pos 8: Abajo 3
+      { pinX: 69.8, pinY: 81.5 }  // Pos 9: Abajo 4
     ],
-    // 8 posiciones: 4 balda superior (1, 3, 5, 7), 4 balda inferior (2, 4, 6, 8)
+    // 8 posiciones: arriba (1, 2, 3, 4), abajo (5, 6, 7, 8)
     8: [
-      { pinX: 22.0, pinY: 47.5 }, // Pos 1: Arriba 1
-      { pinX: 22.0, pinY: 79.5 }, // Pos 2: Abajo 1
-      { pinX: 39.0, pinY: 47.5 }, // Pos 3: Arriba 2
-      { pinX: 39.0, pinY: 79.5 }, // Pos 4: Abajo 2
-      { pinX: 57.0, pinY: 47.5 }, // Pos 5: Arriba 3
-      { pinX: 57.0, pinY: 79.5 }, // Pos 6: Abajo 3
-      { pinX: 75.0, pinY: 47.5 }, // Pos 7: Arriba 4
-      { pinX: 75.0, pinY: 79.5 }  // Pos 8: Abajo 4
+      { pinX: 21.0, pinY: 48.0 }, // Pos 1: Arriba 1
+      { pinX: 35.2, pinY: 48.0 }, // Pos 2: Arriba 2
+      { pinX: 53.2, pinY: 48.0 }, // Pos 3: Arriba 3
+      { pinX: 68.0, pinY: 48.0 }, // Pos 4: Arriba 4
+      { pinX: 20.5, pinY: 81.5 }, // Pos 5: Abajo 1
+      { pinX: 37.0, pinY: 81.5 }, // Pos 6: Abajo 2
+      { pinX: 53.8, pinY: 81.5 }, // Pos 7: Abajo 3
+      { pinX: 69.8, pinY: 81.5 }  // Pos 8: Abajo 4
     ],
-    // 7 posiciones: 4 balda superior (1, 3, 5, 7), 3 balda inferior (2, 4, 6)
+    // 7 posiciones: arriba (1, 2, 3, 4), abajo (5, 6, 7)
     7: [
-      { pinX: 22.0, pinY: 47.5 }, // Pos 1: Arriba 1
-      { pinX: 28.0, pinY: 79.5 }, // Pos 2: Abajo 1
-      { pinX: 39.0, pinY: 47.5 }, // Pos 3: Arriba 2
-      { pinX: 48.0, pinY: 79.5 }, // Pos 4: Abajo 2
-      { pinX: 57.0, pinY: 47.5 }, // Pos 5: Arriba 3
-      { pinX: 68.0, pinY: 79.5 }, // Pos 6: Abajo 3
-      { pinX: 75.0, pinY: 47.5 }  // Pos 7: Arriba 4
+      { pinX: 21.0, pinY: 48.0 }, // Pos 1: Arriba 1
+      { pinX: 35.2, pinY: 48.0 }, // Pos 2: Arriba 2
+      { pinX: 53.2, pinY: 48.0 }, // Pos 3: Arriba 3
+      { pinX: 68.0, pinY: 48.0 }, // Pos 4: Arriba 4
+      { pinX: 20.5, pinY: 81.5 }, // Pos 5: Abajo 1
+      { pinX: 37.0, pinY: 81.5 }, // Pos 6: Abajo 2
+      { pinX: 53.8, pinY: 81.5 }  // Pos 7: Abajo 3
     ],
-    // 6 posiciones: 3 balda superior (1, 3, 5), 3 balda inferior (2, 4, 6)
+    // 6 posiciones: arriba (1, 2, 3), abajo (4, 5, 6)
     6: [
-      { pinX: 26.0, pinY: 47.5 }, // Pos 1: Arriba 1
-      { pinX: 26.0, pinY: 79.5 }, // Pos 2: Abajo 1
-      { pinX: 48.0, pinY: 47.5 }, // Pos 3: Arriba 2
-      { pinX: 48.0, pinY: 79.5 }, // Pos 4: Abajo 2
-      { pinX: 70.0, pinY: 47.5 }, // Pos 5: Arriba 3
-      { pinX: 70.0, pinY: 79.5 }  // Pos 6: Abajo 3
+      { pinX: 31.0, pinY: 48.0 }, // Pos 1: Arriba 1
+      { pinX: 48.2, pinY: 48.0 }, // Pos 2: Arriba 2
+      { pinX: 66.2, pinY: 48.0 }, // Pos 3: Arriba 3
+      { pinX: 31.8, pinY: 81.5 }, // Pos 4: Abajo 1
+      { pinX: 50.0, pinY: 81.5 }, // Pos 5: Abajo 2
+      { pinX: 67.5, pinY: 81.5 }  // Pos 6: Abajo 3
     ],
-    // 5 posiciones: 3 balda superior (1, 3, 5), 2 balda inferior (2, 4)
+    // 5 posiciones: arriba (1, 2, 3), abajo (4, 5)
     5: [
-      { pinX: 26.0, pinY: 47.5 }, // Pos 1: Arriba 1
-      { pinX: 35.0, pinY: 79.5 }, // Pos 2: Abajo 1
-      { pinX: 48.0, pinY: 47.5 }, // Pos 3: Arriba 2
-      { pinX: 61.0, pinY: 79.5 }, // Pos 4: Abajo 2
-      { pinX: 70.0, pinY: 47.5 }  // Pos 5: Arriba 3
+      { pinX: 31.0, pinY: 48.0 }, // Pos 1: Arriba 1
+      { pinX: 48.2, pinY: 48.0 }, // Pos 2: Arriba 2
+      { pinX: 66.2, pinY: 48.0 }, // Pos 3: Arriba 3
+      { pinX: 37.0, pinY: 81.5 }, // Pos 4: Abajo 1
+      { pinX: 58.0, pinY: 81.5 }  // Pos 5: Abajo 2
     ]
   };
 

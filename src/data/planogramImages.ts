@@ -79,7 +79,11 @@ export const PLANOGRAM_IMAGES = {
   wallX18Img: './images/tables/wall_x18.jpg',
   miniwallImg: './images/tables/miniwall_render.jpg',
   miniwallX17Img: './images/tables/miniwall_x17_render.jpg',
-  linealSmartwatchImg: './images/tables/lineal_smartwatch.jpg'
+  linealSmartwatchImg: './images/tables/lineal_smartwatch.jpg',
+  lineal9Img: './images/tables/lineal_9.jpg',
+  lineal8Img: './images/tables/lineal_8.jpg',
+  lineal7Img: './images/tables/lineal_7.jpg',
+  lineal6Img: './images/tables/lineal_6.jpg'
 };
 
 /**
