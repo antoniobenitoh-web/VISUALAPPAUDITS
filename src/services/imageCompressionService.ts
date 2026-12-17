@@ -3,7 +3,7 @@ export class ImageCompressionService {
    * Comprime una imagen tomada con la cámara antes de guardarla o subirla a Google Sheets.
    * Reduce resolución máxima a 1280px y comprime a JPEG 0.75 para ocupar <200KB.
    */
-  static async compressImage(fileOrBase64: File | string, maxDimension = 1280, quality = 0.75): Promise<string> {
+  static async compressImage(fileOrBase64: File | string, maxDimension = 900, quality = 0.68): Promise<string> {
     return new Promise((resolve, reject) => {
       const img = new Image();
 

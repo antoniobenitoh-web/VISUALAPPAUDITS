@@ -134,7 +134,7 @@ export interface SheetsSyncConfig {
 // TIPOS PARA EL MÓDULO "NUEVA IMPLANTACIÓN" (SWAP IN/OUT + PARTE VISUAL PLV)
 // ============================================================================
 
-export type AuditWorkflowMode = 'complete_audit' | 'new_implantation' | 'clean_audit' | 'view_summary';
+export type AuditWorkflowMode = 'complete_audit' | 'new_implantation' | 'clean_audit' | 'resume_audit' | 'view_summary';
 
 export type SwapStatus = 'Pendiente' | 'OK' | 'Incidencia';
 

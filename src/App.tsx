@@ -154,9 +154,24 @@ export const App: React.FC = () => {
     setCurrentStep('planogram_3d');
   };
 
-  const handleSelectStoreMode = (store: StoreCenter, mode: AuditWorkflowMode) => {
+  const handleSelectStoreMode = async (store: StoreCenter, mode: AuditWorkflowMode) => {
     if (mode === 'new_implantation') {
       loadImplantationStateForStore(store, false);
+    } else if (mode === 'resume_audit') {
+      // Recupera el borrador persistente desde IndexedDB (con todas las fotos) sin perder progreso al cerrar la app
+      setSelectedStore(store);
+      const draftPositions = await DbService.getDraftAsync(store.tiendaId);
+      const map: Record<string, PositionAuditState> = {};
+      if (draftPositions && draftPositions.length > 0) {
+        draftPositions.forEach((p) => {
+          map[p.posicionId] = p;
+        });
+      }
+      setAuditStates(map);
+      setActiveAuditSpace('');
+      setLastAuditPositionId(null);
+      setAuditViewMode('visual');
+      setCurrentStep('planogram_3d');
     } else if (mode === 'clean_audit') {
       // Inicia una Auditoría Completa limpia desde cero sin borrar la auditoría anterior guardada hasta que esta se finalice
       setSelectedStore(store);

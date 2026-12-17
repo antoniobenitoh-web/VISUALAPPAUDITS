@@ -10,6 +10,7 @@ import {
 import { INITIAL_STORES, INITIAL_USERS } from '../data/defaultData';
 import { SEED_AUDITS } from '../data/seedAudits';
 import realPlanogramsData from '../data/realPlanograms.json';
+import { DraftStorageService, DraftMeta } from './draftStorageService';
 
 const DRAFTS_KEY = 'brand_audit_drafts';
 const HISTORY_KEY = 'brand_audit_history';
@@ -41,7 +42,7 @@ export class DbService {
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k && (k.startsWith(LATEST_AUDIT_KEY_PREFIX) || k.startsWith('brand_audit_posm_draft_'))) {
+        if (k && (k.startsWith(LATEST_AUDIT_KEY_PREFIX) || k.startsWith('brand_audit_posm_draft_') || k.startsWith('brand_audit_draft_meta_'))) {
           keysToRemove.push(k);
         }
       }
@@ -200,46 +201,51 @@ export class DbService {
     }
   }
 
-  // Borrador actual de una tienda (en sessionStorage: se mantiene al cambiar de pestaña, pero se borra al cerrar la app/pestaña por completo)
+  // Borrador persistente de una tienda (IndexedDB con capacidad de cientos de MB + metadatos ligeros en localStorage)
+  static getDraftMeta(tiendaId: string): DraftMeta | null {
+    return DraftStorageService.getDraftMeta(tiendaId);
+  }
+
   static getDraft(tiendaId: string): PositionAuditState[] | null {
     this.purgeLegacyLocalStorageDrafts();
-    const raw = sessionStorage.getItem(`${DRAFTS_KEY}_${tiendaId}`);
-    if (!raw) return null;
     try {
+      const raw = sessionStorage.getItem(`${DRAFTS_KEY}_${tiendaId}`);
+      if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return null;
-
-      // Descartar borrador si tiene la numeración antigua desfasada donde P1 era Xiaomi 17 Ultra Black
-      const hasOldP1 = parsed.some(
-        (p) =>
-          (p.posicionNumero === 1 || p.posicionId?.endsWith('-P1')) &&
-          p.modeloOficial?.toLowerCase().includes('17 ultra black')
-      );
-      if (hasOldP1) {
-        sessionStorage.removeItem(`${DRAFTS_KEY}_${tiendaId}`);
-        return null;
-      }
-
       return this.migrateTable2Mesa1Cara2Positions(parsed);
     } catch {
       return null;
     }
   }
 
+  static async getDraftAsync(tiendaId: string): Promise<PositionAuditState[] | null> {
+    this.purgeLegacyLocalStorageDrafts();
+    const idbDraft = await DraftStorageService.getAuditDraft(tiendaId);
+    if (idbDraft && idbDraft.length > 0) {
+      return this.migrateTable2Mesa1Cara2Positions(idbDraft);
+    }
+    return this.getDraft(tiendaId);
+  }
+
   static saveDraft(tiendaId: string, positions: PositionAuditState[]) {
-    sessionStorage.setItem(`${DRAFTS_KEY}_${tiendaId}`, JSON.stringify(positions));
+    // Guardar de forma asíncrona en IndexedDB para evitar bloqueos de UI y el límite de 5 MB de sessionStorage/localStorage
+    void DraftStorageService.saveAuditDraft(tiendaId, positions);
   }
 
   static clearDraft(tiendaId: string) {
-    sessionStorage.removeItem(`${DRAFTS_KEY}_${tiendaId}`);
-    localStorage.removeItem(`${DRAFTS_KEY}_${tiendaId}`);
+    void DraftStorageService.clearAuditDraft(tiendaId);
+    try {
+      sessionStorage.removeItem(`${DRAFTS_KEY}_${tiendaId}`);
+      localStorage.removeItem(`${DRAFTS_KEY}_${tiendaId}`);
+    } catch {}
   }
 
-  // Borrador de POSM en Auditoría Regular (en sessionStorage: solo dura mientras la pestaña/sesión esté abierta)
+  // Borrador de POSM en Auditoría Regular
   static getAuditPosmDraft(tiendaId: string): Record<string, VisualElementAuditState> | null {
-    const raw = sessionStorage.getItem(`AUDIT_POSM_DRAFT_${tiendaId}`);
-    if (!raw) return null;
     try {
+      const raw = sessionStorage.getItem(`AUDIT_POSM_DRAFT_${tiendaId}`);
+      if (!raw) return null;
       return JSON.parse(raw);
     } catch {
       return null;
@@ -247,12 +253,15 @@ export class DbService {
   }
 
   static saveAuditPosmDraft(tiendaId: string, posmStates: Record<string, VisualElementAuditState>) {
-    sessionStorage.setItem(`AUDIT_POSM_DRAFT_${tiendaId}`, JSON.stringify(posmStates));
+    void DraftStorageService.savePosmDraft(tiendaId, posmStates);
   }
 
   static clearAuditPosmDraft(tiendaId: string) {
-    sessionStorage.removeItem(`AUDIT_POSM_DRAFT_${tiendaId}`);
-    localStorage.removeItem(`AUDIT_POSM_DRAFT_${tiendaId}`);
+    void DraftStorageService.clearPosmDraft(tiendaId);
+    try {
+      sessionStorage.removeItem(`AUDIT_POSM_DRAFT_${tiendaId}`);
+      localStorage.removeItem(`AUDIT_POSM_DRAFT_${tiendaId}`);
+    } catch {}
   }
 
   // Historial y Reporte Vigente de auditorías (solo auditorías completadas del ciclo actual X18)
@@ -437,14 +446,29 @@ export class DbService {
   }
 
   static addToSyncQueue(record: AuditRecord) {
-    const queue = this.getSyncQueue();
-    queue.push(record);
-    localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+    try {
+      const queue = this.getSyncQueue();
+      queue.push(record);
+      localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+    } catch (e) {
+      // Si las fotos superan los 5MB de localStorage, guardar en cola la versión ligera sin bloquear la app
+      try {
+        const lightRecord: AuditRecord = {
+          ...record,
+          positions: (record.positions || []).map(p => ({ ...p, fotoEvidenciaUrl: undefined }))
+        };
+        const queue = this.getSyncQueue();
+        queue.push(lightRecord);
+        localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+      } catch {}
+    }
   }
 
   static removeAuditFromQueue(auditId: string) {
-    const queue = this.getSyncQueue().filter(item => item.auditId !== auditId);
-    localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+    try {
+      const queue = this.getSyncQueue().filter(item => item.auditId !== auditId);
+      localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+    } catch {}
   }
 
   // Configuración de Google Sheets Webhook

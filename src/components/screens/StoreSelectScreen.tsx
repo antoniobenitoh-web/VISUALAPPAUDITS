@@ -147,10 +147,13 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
   if (accessibleStores.length === 1) {
     const myStore = accessibleStores[0];
     const latestAudit = DbService.getLatestAuditForStore(myStore.tiendaId);
+    const draftMeta = DbService.getDraftMeta(myStore.tiendaId);
     const isCampaignActive = hasActiveImplantationCampaign(myStore);
     const firstName = (currentUser?.nombre || 'Promotor').trim().split(/\s+/)[0];
 
-    const statusBadge = latestAudit
+    const statusBadge = draftMeta
+      ? { label: `En curso (${draftMeta.count})`, cls: 'bg-sky-50 text-sky-700 border-sky-200' }
+      : latestAudit
       ? latestAudit.incidenciasCount > 0
         ? { label: 'Con Incidencias', cls: 'bg-rose-50 text-rose-700 border-rose-200' }
         : { label: 'Auditada', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
@@ -234,17 +237,45 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
 
             {/* Acciones directas en 1 toque */}
             <div className="space-y-2.5 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => handleChooseWorkflow(myStore, 'clean_audit')}
-                className="w-full bg-gradient-to-r from-[#009ca6] to-[#104a60] hover:brightness-110 active:scale-[0.98] text-white font-black py-4 px-5 rounded-2xl shadow-lg shadow-[#009ca6]/25 transition flex items-center justify-between cursor-pointer"
-              >
-                <span className="flex items-center gap-3 text-sm sm:text-base">
-                  <ClipboardCheck className="w-5 h-5 text-teal-200 shrink-0" />
-                  <span>Iniciar Auditoría Completa</span>
-                </span>
-                <ChevronRight className="w-5 h-5 shrink-0" />
-              </button>
+              {draftMeta ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleChooseWorkflow(myStore, 'resume_audit')}
+                    className="w-full bg-gradient-to-r from-[#009ca6] to-[#104a60] hover:brightness-110 active:scale-[0.98] text-white font-black py-4 px-5 rounded-2xl shadow-lg shadow-[#009ca6]/25 transition flex items-center justify-between cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3 text-sm sm:text-base">
+                      <ClipboardCheck className="w-5 h-5 text-teal-200 shrink-0" />
+                      <span>Continuar Auditoría ({draftMeta.count} puestos)</span>
+                    </span>
+                    <ChevronRight className="w-5 h-5 shrink-0" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm(`Tienes ${draftMeta.count} puestos guardados en borrador. ¿Seguro que quieres descartarlos y empezar desde cero?`)) {
+                        handleChooseWorkflow(myStore, 'clean_audit');
+                      }
+                    }}
+                    className="w-full bg-white hover:bg-rose-50 active:scale-[0.98] border border-slate-200 text-slate-600 hover:text-rose-700 font-bold py-2.5 px-4 rounded-2xl transition flex items-center justify-center gap-2 text-xs cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Descartar borrador y empezar desde cero</span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleChooseWorkflow(myStore, 'clean_audit')}
+                  className="w-full bg-gradient-to-r from-[#009ca6] to-[#104a60] hover:brightness-110 active:scale-[0.98] text-white font-black py-4 px-5 rounded-2xl shadow-lg shadow-[#009ca6]/25 transition flex items-center justify-between cursor-pointer"
+                >
+                  <span className="flex items-center gap-3 text-sm sm:text-base">
+                    <ClipboardCheck className="w-5 h-5 text-teal-200 shrink-0" />
+                    <span>Iniciar Auditoría Completa</span>
+                  </span>
+                  <ChevronRight className="w-5 h-5 shrink-0" />
+                </button>
+              )}
 
               {latestAudit && (
                 <button
@@ -477,7 +508,8 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
         ) : (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,310px),1fr))] gap-4">
             {filteredStores.map((store) => {
-              const draft = DbService.getDraft(store.tiendaId);
+              const draftMeta = DbService.getDraftMeta(store.tiendaId);
+              const draft = draftMeta ? new Array(draftMeta.count) : DbService.getDraft(store.tiendaId);
               const hasDraft = draft && draft.length > 0;
               const draftCount = draft ? draft.length : 0;
               const totalPuestos = store.totalPuestos || 12;
@@ -623,8 +655,9 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
               {/* Tarjeta de Resumen del Reporte Vigente (si existe) */}
               {(() => {
                 const latest = DbService.getLatestAuditForStore(modalStore.tiendaId);
-                const draft = DbService.getDraft(modalStore.tiendaId);
-                if (!latest && (!draft || draft.length === 0)) return null;
+                const draftMeta = DbService.getDraftMeta(modalStore.tiendaId);
+                const hasDraft = Boolean(draftMeta && draftMeta.count > 0);
+                if (!latest && !hasDraft) return null;
 
                 return (
                   <div className="bg-sky-50/90 border border-sky-200/90 rounded-2xl p-3.5 sm:p-4 text-xs text-sky-950 flex flex-col gap-1.5 shadow-2xs">
@@ -632,15 +665,15 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
                       <div className="flex items-center gap-1.5">
                         <Sparkles className="w-4 h-4 text-[#009ca6]" />
                         <span className="text-slate-900 font-extrabold text-xs sm:text-sm">
-                          {draft && draft.length > 0 ? 'Borrador temporal detectado' : 'Último reporte vigente disponible'}
+                          {hasDraft ? 'Auditoría en curso guardada' : 'Último reporte vigente disponible'}
                         </span>
                       </div>
                       <span className="text-[10px] text-slate-500 font-normal">
-                        {draft && draft.length > 0 ? `${draft.length} puestos modificados` : latest?.fechaHora}
+                        {hasDraft ? `${draftMeta!.count} puestos · ${draftMeta!.updatedAt}` : latest?.fechaHora}
                       </span>
                     </div>
 
-                    {latest && (!draft || draft.length === 0) && (
+                    {latest && !hasDraft && (
                       <div className="flex items-center justify-between pt-1 text-[11px] text-slate-600 border-t border-sky-100">
                         <span>Auditor: <strong className="text-slate-800">{latest.usuarioNombre}</strong></span>
                         <div className="flex items-center gap-2 font-bold">
@@ -660,11 +693,12 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
               {(() => {
                 const latestAudit = DbService.getLatestAuditForStore(modalStore.tiendaId);
                 const hasCompletedAudit = Boolean(latestAudit);
+                const draftMetaModal = DbService.getDraftMeta(modalStore.tiendaId);
 
                 return (
                   <>
                     <button
-                      onClick={() => handleChooseWorkflow(modalStore, 'clean_audit')}
+                      onClick={() => handleChooseWorkflow(modalStore, draftMetaModal ? 'resume_audit' : 'clean_audit')}
                       className="w-full text-left bg-white hover:bg-teal-50/40 border-2 border-slate-200 hover:border-[#009ca6] rounded-2xl p-4 sm:p-5 transition-all shadow-xs hover:shadow-md group cursor-pointer flex items-center gap-4"
                     >
                       <div className="w-12 h-12 rounded-2xl bg-[#104a60]/10 group-hover:bg-[#009ca6] text-[#104a60] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
@@ -673,15 +707,31 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
                           <h3 className="text-base sm:text-lg font-black text-slate-900 group-hover:text-[#104a60]">
-                            Auditoría completa de tienda
+                            {draftMetaModal ? `Continuar auditoría (${draftMetaModal.count} puestos)` : 'Auditoría completa de tienda'}
                           </h3>
                           <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-[#009ca6] group-hover:translate-x-0.5 transition shrink-0" />
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5 font-medium">
-                          Inicia una auditoría completa desde cero con los planogramas oficiales vigentes.
+                          {draftMetaModal
+                            ? 'Retoma exactamente donde lo dejaste con todas tus fotos guardadas.'
+                            : 'Inicia una auditoría completa desde cero con los planogramas oficiales vigentes.'}
                         </p>
                       </div>
                     </button>
+
+                    {draftMetaModal && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Tienes ${draftMetaModal.count} puestos guardados. ¿Seguro que quieres descartarlos y empezar desde cero?`)) {
+                            handleChooseWorkflow(modalStore, 'clean_audit');
+                          }
+                        }}
+                        className="w-full py-2 text-[11px] font-bold text-slate-500 hover:text-rose-700 transition cursor-pointer text-center"
+                      >
+                        Descartar borrador y empezar desde cero
+                      </button>
+                    )}
 
                     {hasCompletedAudit && (
                       <button
