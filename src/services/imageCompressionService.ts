@@ -33,8 +33,10 @@ export class ImageCompressionService {
 
         ctx.drawImage(img, 0, 0, width, height);
 
-        // Retornar dataURL comprimida
+        // Retornar dataURL comprimida y liberar memoria gráfica del canvas
         const compressedBase64 = canvas.toDataURL('image/jpeg', quality);
+        canvas.width = 0;
+        canvas.height = 0;
         resolve(compressedBase64);
       };
 

@@ -16,6 +16,9 @@
     -webkit-tap-highlight-color: transparent;
     box-sizing: border-box;
   }
+  html {
+    overscroll-behavior-y: none;
+  }
   body {
     background-color: #07212c;
     color: #f1f5f9;

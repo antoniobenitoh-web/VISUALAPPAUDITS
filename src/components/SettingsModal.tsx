@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { DbService } from '../services/dbService';
 import { SheetsService } from '../services/sheetsService';
 import { UserProfile } from '../types';
 import {
@@ -10,8 +9,7 @@ import {
   LogOut,
   User,
   Store,
-  Smartphone,
-  UploadCloud
+  Smartphone
 } from 'lucide-react';
 
 interface SettingsModalProps {
@@ -30,13 +28,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onLogout
 }) => {
   const [isUpdating, setIsUpdating] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   if (!isOpen) return null;
 
-  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.3.7';
-  const pendingCount = DbService.getSyncQueue().length;
+  const appVersion = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.0';
 
   const initials = (currentUser?.nombre || 'US')
     .trim()
@@ -91,26 +87,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       }, 900);
     } finally {
       setIsUpdating(false);
-    }
-  };
-
-  // Enviar reportes pendientes guardados sin conexión
-  const handleSyncPending = async () => {
-    setIsSyncing(true);
-    setStatusMsg(null);
-    try {
-      const count = await SheetsService.processPendingQueue();
-      setStatusMsg({
-        type: 'ok',
-        text: `Enviados ${count} ${count === 1 ? 'reporte pendiente' : 'reportes pendientes'}.`
-      });
-    } catch {
-      setStatusMsg({
-        type: 'err',
-        text: 'No se pudieron enviar los reportes. Comprueba tu conexión.'
-      });
-    } finally {
-      setIsSyncing(false);
     }
   };
 
@@ -176,31 +152,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </div>
           )}
 
-          {/* 2. Envío pendiente (solo visible si hay reportes pendientes sin sincronizar) */}
-          {pendingCount > 0 && (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-black text-amber-900 flex items-center gap-1.5">
-                  <UploadCloud className="w-4 h-4 text-amber-600" />
-                  Reportes sin enviar
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-950 font-black text-[10px]">
-                  {pendingCount} {pendingCount === 1 ? 'pendiente' : 'pendientes'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={handleSyncPending}
-                disabled={isSyncing}
-                className="w-full py-2.5 px-3 bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white font-black rounded-xl text-xs transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shadow-xs"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                <span>{isSyncing ? 'Enviando...' : 'Enviar reportes pendientes'}</span>
-              </button>
-            </div>
-          )}
-
-          {/* 3. Actualizar Aplicación */}
+          {/* 2. Actualizar Aplicación */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-slate-700 flex items-center gap-2">

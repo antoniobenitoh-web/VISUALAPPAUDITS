@@ -36,13 +36,52 @@ export type AppStep =
   | 'implantation_overview'     // Módulo Nueva Implantación: Vista 3D / Lista Swap + Parte Visual (PLV)
   | 'implantation_swap_device'; // Módulo Nueva Implantación: Paso 1 OUT (Retirada) + Paso 2 IN (Instalación)
 
+const SESSION_KEY = 'brand_audit_active_session';
+
+interface SavedNavSession {
+  step: AppStep;
+  storeId?: string;
+  activeSpace?: string;
+  viewMode?: 'visual' | 'list';
+}
+
+function readSavedNavSession(): SavedNavSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.step ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearSavedNavSession() {
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch {}
+}
+
 export const App: React.FC = () => {
   const [currentUser, setCurrentUser] = useState<UserProfile>(AuthService.getActiveUser());
   const [users, setUsers] = useState<UserProfile[]>(DbService.getUsers());
   const [stores, setStores] = useState<StoreCenter[]>(DbService.getStores());
-  
-  const [currentStep, setCurrentStep] = useState<AppStep>('welcome');
-  const [selectedStore, setSelectedStore] = useState<StoreCenter | null>(null);
+
+  const initialSession = readSavedNavSession();
+  const initialStore = initialSession?.storeId
+    ? stores.find((s) => s.tiendaId === initialSession.storeId) || null
+    : null;
+  const initialStep: AppStep =
+    initialSession && initialSession.step !== 'welcome'
+      ? initialSession.step === 'device_identify'
+        ? (initialStore ? 'planogram_3d' : 'store_select')
+        : (initialSession.step === 'planogram_3d' || initialSession.step === 'audit_summary') && !initialStore
+        ? 'store_select'
+        : initialSession.step
+      : 'welcome';
+
+  const [currentStep, setCurrentStep] = useState<AppStep>(initialStep);
+  const [selectedStore, setSelectedStore] = useState<StoreCenter | null>(initialStore);
   const [selectedPosition, setSelectedPosition] = useState<PlanogramPosition | null>(null);
   const [selectedSwapAssignment, setSelectedSwapAssignment] = useState<SwapCampaignAssignment | null>(null);
   const [auditStates, setAuditStates] = useState<Record<string, PositionAuditState>>({});
@@ -50,14 +89,60 @@ export const App: React.FC = () => {
   const [visualStates, setVisualStates] = useState<Record<string, VisualElementAuditState>>({});
   const [activeImplantationTab, setActiveImplantationTab] = useState<'return_devices' | 'swap_devices' | 'visual_plv'>('return_devices');
   const [openImplantationSummaryOnMount, setOpenImplantationSummaryOnMount] = useState(false);
-  const [activeAuditSpace, setActiveAuditSpace] = useState<string>('');
+  const [activeAuditSpace, setActiveAuditSpace] = useState<string>(initialSession?.activeSpace || '');
   const [lastAuditPositionId, setLastAuditPositionId] = useState<string | null>(null);
-  const [auditViewMode, setAuditViewMode] = useState<'visual' | 'list'>('visual');
+  const [auditViewMode, setAuditViewMode] = useState<'visual' | 'list'>(initialSession?.viewMode || 'visual');
   const [activeImplantationSpace, setActiveImplantationSpace] = useState<string>('');
   const [lastImplantationPositionId, setLastImplantationPositionId] = useState<string | null>(null);
   const [implantationViewMode, setImplantationViewMode] = useState<'visual' | 'list'>('visual');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  // Guardar navegación activa para no perder sesión ni pantalla si se recarga la página
+  useEffect(() => {
+    try {
+      if (currentStep === 'welcome') {
+        clearSavedNavSession();
+      } else {
+        const persistedStep: AppStep = currentStep === 'device_identify' ? 'planogram_3d' : currentStep;
+        localStorage.setItem(
+          SESSION_KEY,
+          JSON.stringify({
+            step: persistedStep,
+            storeId: selectedStore?.tiendaId,
+            activeSpace: activeAuditSpace,
+            viewMode: auditViewMode
+          } as SavedNavSession)
+        );
+      }
+    } catch {}
+  }, [currentStep, selectedStore?.tiendaId, activeAuditSpace, auditViewMode]);
+
+  // Al recargar la página dentro de una tienda/auditoría, hidratar automáticamente el borrador desde IndexedDB
+  useEffect(() => {
+    if (initialStore && (initialStep === 'planogram_3d' || initialStep === 'audit_summary')) {
+      DbService.getDraftAsync(initialStore.tiendaId).then((draftPositions) => {
+        if (draftPositions && draftPositions.length > 0) {
+          const map: Record<string, PositionAuditState> = {};
+          draftPositions.forEach((p) => {
+            map[p.posicionId] = p;
+          });
+          setAuditStates(map);
+        } else {
+          const latestAudit = DbService.getLatestAuditForStore(initialStore.tiendaId);
+          if (latestAudit?.positions?.length) {
+            const map: Record<string, PositionAuditState> = {};
+            latestAudit.positions.forEach((p) => {
+              if (p.estadoPosicion !== 'Pendiente' || (p.modeloDetectado && p.modeloDetectado !== '-') || (p.imeiSerial && p.imeiSerial !== '-')) {
+                map[p.posicionId] = p;
+              }
+            });
+            setAuditStates(map);
+          }
+        }
+      });
+    }
+  }, []);
 
   useEffect(() => {
     // Limpiar cualquier borrador antiguo almacenado en caché persistente
@@ -403,7 +488,10 @@ export const App: React.FC = () => {
               stores={stores}
               onSelectStore={handleSelectStore}
               onSelectStoreMode={handleSelectStoreMode}
-              onBack={() => setCurrentStep('welcome')}
+              onBack={() => {
+                clearSavedNavSession();
+                setCurrentStep('welcome');
+              }}
             />
           )}
 
@@ -426,10 +514,7 @@ export const App: React.FC = () => {
               onFinishAudit={() => setCurrentStep('audit_summary')}
               onResetAudit={handleResetAudit}
               onBack={() => {
-                // Si el usuario sale de la auditoría sin finalizarla, descartar los cambios en borrador
-                DbService.clearDraft(selectedStore.tiendaId);
-                DbService.clearAuditPosmDraft(selectedStore.tiendaId);
-                setAuditStates({});
+                // Conservar el borrador en IndexedDB por si el usuario vuelve atrás accidentalmente
                 setCurrentStep('store_select');
               }}
             />
@@ -530,6 +615,7 @@ export const App: React.FC = () => {
         currentUser={currentUser}
         assignedStoreName={stores.find((s) => s.tiendaId === currentUser.tiendaAsignadaId)?.nombreTienda}
         onLogout={() => {
+          clearSavedNavSession();
           setSelectedStore(null);
           setCurrentStep('welcome');
         }}

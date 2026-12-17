@@ -266,36 +266,45 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
     const video = videoRef.current;
     const vw = video.videoWidth || 1280;
     const vh = video.videoHeight || 720;
+
+    // Capturar directamente a máx. 900px para evitar saturar la RAM del móvil tras 50+ fotos
+    const maxDim = 900;
+    let outW = vw;
+    let outH = vh;
+    if (outW > maxDim || outH > maxDim) {
+      if (outW > outH) {
+        outH = Math.round((outH * maxDim) / outW);
+        outW = maxDim;
+      } else {
+        outW = Math.round((outW * maxDim) / outH);
+        outH = maxDim;
+      }
+    }
+
     const canvas = document.createElement('canvas');
-    canvas.width = vw;
-    canvas.height = vh;
+    canvas.width = outW;
+    canvas.height = outH;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Si no hay zoom óptico nativo y el usuario eligió > 1x, recortar el centro proporcionalmente
     const useDigitalCrop = !zoomCaps && cameraZoom > 1;
     if (useDigitalCrop) {
       const sw = vw / cameraZoom;
       const sh = vh / cameraZoom;
       const sx = (vw - sw) / 2;
       const sy = (vh - sh) / 2;
-      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, vw, vh);
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
     } else {
-      ctx.drawImage(video, 0, 0, vw, vh);
+      ctx.drawImage(video, 0, 0, outW, outH);
     }
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
 
-    try {
-      setIsCompressing(true);
-      const compressed = await ImageCompressionService.compressImage(dataUrl);
-      setTempCapturedPhoto(compressed);
-      stopCamera();
-    } catch (err) {
-      setTempCapturedPhoto(dataUrl);
-      stopCamera();
-    } finally {
-      setIsCompressing(false);
-    }
+    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.68);
+    // Liberar memoria GPU/canvas de inmediato
+    canvas.width = 0;
+    canvas.height = 0;
+
+    setTempCapturedPhoto(compressedDataUrl);
+    stopCamera();
   };
 
   const cleanImei = imei.trim();
