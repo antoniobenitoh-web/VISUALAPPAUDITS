@@ -37,21 +37,32 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
     );
 
     if (matchedUser) {
-      // Validar contraseña si el usuario la tiene configurada en la hoja de Sheets
-      if (matchedUser.password && password && matchedUser.password !== password) {
-        setLoginError('Contraseña incorrecta');
-        return;
+      const uName = (matchedUser.nombre || '').toLowerCase();
+      const uEmail = (matchedUser.email || '').toLowerCase();
+      const isProtectedLeader =
+        uName.includes('antonio') || uEmail.includes('antonio') ||
+        uName.includes('ricardo') || uEmail.includes('ricardo') ||
+        uName.includes('miguel') || uEmail.includes('miguel');
+
+      // Exigir contraseña obligatoria si el usuario tiene contraseña configurada o es responsable (AM/GPV)
+      if (matchedUser.password) {
+        const expectedPass = isProtectedLeader && !matchedUser.password.endsWith('*')
+          ? `${matchedUser.password}*`
+          : matchedUser.password;
+        if (!password || password !== expectedPass) {
+          setLoginError('Contraseña incorrecta');
+          return;
+        }
+      } else if (isProtectedLeader) {
+        if (!password || !password.endsWith('*')) {
+          setLoginError('Contraseña incorrecta');
+          return;
+        }
       }
       onSelectUser(matchedUser);
     } else {
-      // Permitir acceso con sesión de auditor para el email introducido
-      onSelectUser({
-        email: cleanUser.includes('@') ? cleanUser : `${cleanUser}@salesland.net`,
-        nombre: username.split('@')[0],
-        rol: 'SuperAdmin',
-        zona: 'Nacional',
-        region: 'Global'
-      });
+      setLoginError('Usuario no reconocido. Comprueba tu correo o contacta con tu responsable.');
+      return;
     }
 
     onStart();

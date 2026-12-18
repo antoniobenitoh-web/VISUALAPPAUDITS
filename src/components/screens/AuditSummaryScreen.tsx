@@ -38,6 +38,7 @@ interface AuditSummaryScreenProps {
   store: StoreCenter;
   currentUser: UserProfile;
   auditStates: Record<string, PositionAuditState>;
+  isReadOnly?: boolean;
   onJumpToSpace?: (space: string) => void;
   onFinishComplete: () => void;
   onBack: () => void;
@@ -49,6 +50,7 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
   store,
   currentUser,
   auditStates,
+  isReadOnly = false,
   onJumpToSpace,
   onFinishComplete,
   onBack
@@ -503,9 +505,11 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
                       Desglose por Espacio / Mesa
                     </h4>
                   </div>
-                  <span className="text-[10px] font-bold text-slate-400">
-                    Toca un espacio para revisar
-                  </span>
+                  {!isReadOnly && (
+                    <span className="text-[10px] font-bold text-slate-400">
+                      Toca un espacio para revisar
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -517,7 +521,12 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
                       <button
                         key={sp.label}
                         type="button"
-                        onClick={() => (onJumpToSpace ? onJumpToSpace(sp.targetSpace) : onBack())}
+                        disabled={isReadOnly}
+                        onClick={() => {
+                          if (isReadOnly) return;
+                          if (onJumpToSpace) onJumpToSpace(sp.targetSpace);
+                          else onBack();
+                        }}
                         className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-[#009ca6] bg-slate-50/70 hover:bg-teal-50/30 transition cursor-pointer space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -727,24 +736,48 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
 
             {/* Botones de Finalización */}
             <div className="pt-2 space-y-2.5">
-              <button
-                type="button"
-                onClick={handleFinalizeAndSyncDrive}
-                disabled={isExporting}
-                className="w-full bg-gradient-to-r from-[#009ca6] via-[#008992] to-[#104a60] hover:brightness-110 active:scale-[0.99] text-white font-black py-4 px-4 rounded-2xl shadow-xl shadow-[#009ca6]/25 transition flex items-center justify-center gap-2.5 cursor-pointer text-sm sm:text-base disabled:opacity-75"
-              >
-                {isExporting ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>{syncStatusMsg || 'Guardando...'}</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-5 h-5 text-teal-300" />
-                    <span>Finalizar y guardar</span>
-                  </>
-                )}
-              </button>
+              {isReadOnly ? (
+                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold flex items-center gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Auditoría ya enviada y cerrada (solo lectura).</span>
+                </div>
+              ) : pendingCount > 0 ? (
+                <div className="space-y-2">
+                  <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>
+                      Faltan <strong>{pendingCount}</strong> {pendingCount === 1 ? 'puesto' : 'puestos'} por auditar. Completa todos los puestos antes de enviar el reporte.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    className="w-full bg-[#104a60] hover:bg-[#093545] active:scale-[0.99] text-white font-black py-3.5 px-4 rounded-2xl shadow-lg transition flex items-center justify-center gap-2 cursor-pointer text-sm"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Volver al Planograma y Completar</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleFinalizeAndSyncDrive}
+                  disabled={isExporting}
+                  className="w-full bg-gradient-to-r from-[#009ca6] via-[#008992] to-[#104a60] hover:brightness-110 active:scale-[0.99] text-white font-black py-4 px-4 rounded-2xl shadow-xl shadow-[#009ca6]/25 transition flex items-center justify-center gap-2.5 cursor-pointer text-sm sm:text-base disabled:opacity-75"
+                >
+                  {isExporting ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <span>{syncStatusMsg || 'Enviando reporte...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-5 h-5 text-teal-300" />
+                      <span>Finalizar y Enviar Reporte</span>
+                    </>
+                  )}
+                </button>
+              )}
 
               {canDownloadExcel && (
                 <button
@@ -981,9 +1014,11 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
                       Desglose por Espacio / Mesa
                     </h4>
                   </div>
-                  <span className="text-[10px] font-bold text-slate-400">
-                    Toca un espacio para revisar
-                  </span>
+                  {!isReadOnly && (
+                    <span className="text-[10px] font-bold text-slate-400">
+                      Toca un espacio para revisar
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -995,7 +1030,12 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
                       <button
                         key={sp.label}
                         type="button"
-                        onClick={() => (onJumpToSpace ? onJumpToSpace(sp.targetSpace) : onBack())}
+                        disabled={isReadOnly}
+                        onClick={() => {
+                          if (isReadOnly) return;
+                          if (onJumpToSpace) onJumpToSpace(sp.targetSpace);
+                          else onBack();
+                        }}
                         className="w-full text-left p-3 rounded-xl border border-slate-200 hover:border-[#009ca6] bg-slate-50/70 hover:bg-teal-50/30 transition cursor-pointer space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">

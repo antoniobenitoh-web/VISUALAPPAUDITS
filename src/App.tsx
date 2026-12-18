@@ -97,6 +97,7 @@ export const App: React.FC = () => {
   const [lastImplantationPositionId, setLastImplantationPositionId] = useState<string | null>(null);
   const [implantationViewMode, setImplantationViewMode] = useState<'visual' | 'list'>('visual');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isViewingSentSummary, setIsViewingSentSummary] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
 
   // Guardar navegación activa para no perder sesión ni pantalla si se recarga la página
@@ -244,6 +245,7 @@ export const App: React.FC = () => {
     if (mode === 'new_implantation') {
       loadImplantationStateForStore(store, false);
     } else if (mode === 'resume_audit') {
+      setIsViewingSentSummary(false);
       // Recupera el borrador persistente desde IndexedDB (con todas las fotos) sin perder progreso al cerrar la app
       setSelectedStore(store);
       const draftPositions = await DbService.getDraftAsync(store.tiendaId);
@@ -259,6 +261,7 @@ export const App: React.FC = () => {
       setAuditViewMode('visual');
       setCurrentStep('planogram_3d');
     } else if (mode === 'clean_audit') {
+      setIsViewingSentSummary(false);
       // Inicia una Auditoría Completa limpia desde cero sin borrar la auditoría anterior guardada hasta que esta se finalice
       setSelectedStore(store);
       DbService.clearDraft(store.tiendaId);
@@ -269,7 +272,8 @@ export const App: React.FC = () => {
       setAuditViewMode('visual');
       setCurrentStep('planogram_3d');
     } else if (mode === 'view_summary') {
-      // Abre directamente el resumen de la última auditoría guardada, permitiendo entrar al planograma para modificar si se requiere
+      setIsViewingSentSummary(true);
+      // Abre directamente el resumen en modo solo lectura de la última auditoría enviada
       setSelectedStore(store);
       DbService.clearDraft(store.tiendaId);
       DbService.clearAuditPosmDraft(store.tiendaId);
@@ -545,15 +549,25 @@ export const App: React.FC = () => {
               store={selectedStore}
               currentUser={currentUser}
               auditStates={auditStates}
+              isReadOnly={isViewingSentSummary}
               onJumpToSpace={(space) => {
+                if (isViewingSentSummary) return;
                 setActiveAuditSpace(space);
                 setCurrentStep('planogram_3d');
               }}
               onFinishComplete={() => {
+                setIsViewingSentSummary(false);
                 setCurrentStep('store_select');
                 setSelectedStore(null);
               }}
-              onBack={() => setCurrentStep('planogram_3d')}
+              onBack={() => {
+                if (isViewingSentSummary) {
+                  setIsViewingSentSummary(false);
+                  setCurrentStep('store_select');
+                } else {
+                  setCurrentStep('planogram_3d');
+                }
+              }}
             />
           )}
 

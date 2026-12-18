@@ -285,7 +285,7 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
                 >
                   <span className="flex items-center gap-2">
                     <RotateCcw className="w-4 h-4 text-[#009ca6]" />
-                    <span>Ver resumen / Modificar última auditoría</span>
+                    <span>Ver resumen de auditoría enviada</span>
                   </span>
                   <ChevronRight className="w-4 h-4 text-slate-400" />
                 </button>
@@ -741,7 +741,7 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
                       >
                         <span className="flex items-center gap-2">
                           <RotateCcw className="w-3.5 h-3.5 text-[#009ca6]" />
-                          <span>Ver resumen de la auditoría anterior (o modificar)</span>
+                          <span>Ver resumen de auditoría enviada</span>
                         </span>
                         <ChevronRight className="w-4 h-4 text-[#009ca6] shrink-0" />
                       </button>
