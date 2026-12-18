@@ -105,6 +105,22 @@ export class DbService {
     return { ...s, retailer };
   }
 
+  static mergeBuiltInStores(stores: StoreCenter[]): StoreCenter[] {
+    const list = Array.isArray(stores) ? [...stores] : [...INITIAL_STORES];
+    const manresaTemplate = INITIAL_STORES.find((s) => s.tiendaId === 'MIESD00199');
+    if (
+      manresaTemplate &&
+      !list.some(
+        (s) =>
+          s.tiendaId === 'MIESD00199' ||
+          (s.nombreTienda || '').trim().toLowerCase() === 'media manresa'
+      )
+    ) {
+      list.push(manresaTemplate);
+    }
+    return list.map((s) => this.sanitizeStore(s));
+  }
+
   // Tiendas
   static getStores(): StoreCenter[] {
     this.ensureAuditCycleReset();
@@ -125,18 +141,11 @@ export class DbService {
       localStorage.setItem(STORES_KEY, JSON.stringify(INITIAL_STORES));
     }
 
-    // Asegurar que tiendas nuevas añadidas en código (ej. Media Manresa MIESD00199) aparezcan aunque haya caché en localStorage
-    const manresaTemplate = INITIAL_STORES.find((s) => s.tiendaId === 'MIESD00199');
-    if (manresaTemplate && !stores.some((s) => s.tiendaId === 'MIESD00199')) {
-      stores = [...stores, manresaTemplate];
-    }
-
-    // Auto-sanitizar tiendas (sin precargar auditorías antiguas de ciclos previos: todas empiezan de cero)
-    return stores.map(s => this.sanitizeStore(s));
+    return this.mergeBuiltInStores(stores);
   }
 
   static saveStores(stores: StoreCenter[]) {
-    const sanitized = stores.map(s => this.sanitizeStore(s));
+    const sanitized = this.mergeBuiltInStores(stores);
     localStorage.setItem(STORES_KEY, JSON.stringify(sanitized));
   }
 
