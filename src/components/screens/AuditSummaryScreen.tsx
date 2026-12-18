@@ -830,7 +830,9 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
               </div>
             </div>
 
-            {selectedIncident.fotoEvidenciaUrl && (
+            {selectedIncident.fotoEvidenciaUrl &&
+              (selectedIncident.fotoEvidenciaUrl.startsWith('data:image') ||
+                selectedIncident.fotoEvidenciaUrl.startsWith('http')) && (
               <div>
                 <span className="text-xs font-bold text-slate-500 block mb-1">Foto de Evidencia:</span>
                 <div className="rounded-2xl overflow-hidden border border-slate-200 max-h-60 bg-black flex items-center justify-center">

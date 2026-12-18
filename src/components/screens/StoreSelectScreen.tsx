@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StoreCenter, UserProfile, AuditWorkflowMode } from '../../types';
 import { AuthService } from '../../services/authService';
 import { DbService } from '../../services/dbService';
+import { ExcelService } from '../../services/excelService';
 import {
   ACTIVE_IMPLANTATION_CAMPAIGN,
   hasActiveImplantationCampaign
@@ -23,7 +24,8 @@ import {
   CheckCircle2,
   Lock,
   AlertTriangle,
-  RotateCcw
+  RotateCcw,
+  FileSpreadsheet
 } from 'lucide-react';
 
 interface StoreSelectScreenProps {
@@ -125,6 +127,26 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedChain, setSelectedChain] = useState<string>('all');
   const [modalStore, setModalStore] = useState<StoreCenter | null>(null);
+  const [exportingExcelId, setExportingExcelId] = useState<string | null>(null);
+
+  const canDownloadExcel =
+    currentUser.rol === 'GPV' ||
+    currentUser.rol === 'AM' ||
+    currentUser.rol === 'SUPERADMIN';
+
+  const handleQuickExportExcel = async (
+    store: StoreCenter,
+    latestAudit: NonNullable<ReturnType<typeof DbService.getLatestAuditForStore>>
+  ) => {
+    setExportingExcelId(store.tiendaId);
+    try {
+      await ExcelService.exportAuditReport(latestAudit);
+    } catch {
+      alert('No se pudo generar el archivo Excel. Inténtalo de nuevo.');
+    } finally {
+      setExportingExcelId(null);
+    }
+  };
 
   const handleStoreCardClick = (store: StoreCenter) => {
     setModalStore(store);
@@ -697,25 +719,67 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
 
                 return (
                   <>
+                    {hasCompletedAudit && latestAudit && (
+                      <div className={`grid gap-2.5 ${canDownloadExcel ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                        {canDownloadExcel && (
+                          <button
+                            type="button"
+                            disabled={exportingExcelId === modalStore.tiendaId}
+                            onClick={() => handleQuickExportExcel(modalStore, latestAudit)}
+                            className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl px-3.5 py-3 transition shadow-xs flex items-center justify-center gap-2 text-xs font-extrabold cursor-pointer"
+                          >
+                            <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                            <span>
+                              {exportingExcelId === modalStore.tiendaId ? 'Generando...' : 'Descargar Excel'}
+                            </span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleChooseWorkflow(modalStore, 'view_summary')}
+                          className="bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-xl px-3.5 py-3 transition flex items-center justify-center gap-2 text-xs font-extrabold text-[#104a60] cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-[#009ca6] shrink-0" />
+                          <span>Ver resumen</span>
+                        </button>
+                      </div>
+                    )}
+
                     <button
                       onClick={() => handleChooseWorkflow(modalStore, draftMetaModal ? 'resume_audit' : 'clean_audit')}
-                      className="w-full text-left bg-white hover:bg-teal-50/40 border-2 border-slate-200 hover:border-[#009ca6] rounded-2xl p-4 sm:p-5 transition-all shadow-xs hover:shadow-md group cursor-pointer flex items-center gap-4"
+                      className={`w-full text-left bg-white hover:bg-teal-50/40 border-2 border-slate-200 hover:border-[#009ca6] rounded-2xl transition-all shadow-xs hover:shadow-md group cursor-pointer flex items-center gap-3.5 ${
+                        hasCompletedAudit ? 'p-3.5' : 'p-4 sm:p-5'
+                      }`}
                     >
-                      <div className="w-12 h-12 rounded-2xl bg-[#104a60]/10 group-hover:bg-[#009ca6] text-[#104a60] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
-                        <ClipboardCheck className="w-6 h-6" />
+                      <div
+                        className={`rounded-2xl bg-[#104a60]/10 group-hover:bg-[#009ca6] text-[#104a60] group-hover:text-white flex items-center justify-center shrink-0 transition-colors ${
+                          hasCompletedAudit ? 'w-10 h-10' : 'w-12 h-12'
+                        }`}
+                      >
+                        <ClipboardCheck className={hasCompletedAudit ? 'w-5 h-5' : 'w-6 h-6'} />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-base sm:text-lg font-black text-slate-900 group-hover:text-[#104a60]">
-                            {draftMetaModal ? `Continuar auditoría (${draftMetaModal.count} puestos)` : 'Auditoría completa de tienda'}
+                          <h3
+                            className={`font-black text-slate-900 group-hover:text-[#104a60] ${
+                              hasCompletedAudit ? 'text-sm sm:text-base' : 'text-base sm:text-lg'
+                            }`}
+                          >
+                            {draftMetaModal
+                              ? `Continuar auditoría (${draftMetaModal.count} puestos)`
+                              : hasCompletedAudit
+                                ? 'Nueva auditoría completa'
+                                : 'Auditoría completa de tienda'}
                           </h3>
                           <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-[#009ca6] group-hover:translate-x-0.5 transition shrink-0" />
                         </div>
-                        <p className="text-xs text-slate-500 mt-0.5 font-medium">
-                          {draftMetaModal
-                            ? 'Retoma exactamente donde lo dejaste con todas tus fotos guardadas.'
-                            : 'Inicia una auditoría completa desde cero con los planogramas oficiales vigentes.'}
-                        </p>
+                        {!hasCompletedAudit && (
+                          <p className="text-xs text-slate-500 mt-0.5 font-medium">
+                            {draftMetaModal
+                              ? 'Retoma exactamente donde lo dejaste con todas tus fotos guardadas.'
+                              : 'Inicia una auditoría completa desde cero con los planogramas oficiales vigentes.'}
+                          </p>
+                        )}
                       </div>
                     </button>
 
@@ -732,20 +796,6 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
                         Descartar borrador y empezar desde cero
                       </button>
                     )}
-
-                    {hasCompletedAudit && (
-                      <button
-                        type="button"
-                        onClick={() => handleChooseWorkflow(modalStore, 'view_summary')}
-                        className="w-full text-left bg-sky-50/70 hover:bg-sky-100/80 border border-sky-200 rounded-xl px-4 py-3 transition flex items-center justify-between text-xs font-bold text-[#104a60] cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2">
-                          <RotateCcw className="w-3.5 h-3.5 text-[#009ca6]" />
-                          <span>Ver resumen de auditoría enviada</span>
-                        </span>
-                        <ChevronRight className="w-4 h-4 text-[#009ca6] shrink-0" />
-                      </button>
-                    )}
                   </>
                 );
               })()}
@@ -753,6 +803,7 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
               {/* OPCIÓN B: NUEVA IMPLANTACIÓN (Visible en todas las tiendas; activa solo en las que coinciden con el planograma de MediaMarkt Tarragona) */}
               {(() => {
                 const isCampaignActive = hasActiveImplantationCampaign(modalStore);
+                if (!isCampaignActive) return null;
                 return (
                   <button
                     type="button"
@@ -821,13 +872,12 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
             </div>
 
             {/* Pie del Modal */}
-            <div className="px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-              <span>Puedes alternar entre ambos flujos en cualquier momento</span>
+            <div className="px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-end text-xs text-slate-500">
               <button
                 onClick={() => setModalStore(null)}
                 className="font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
               >
-                Cancelar
+                Cerrar
               </button>
             </div>
           </div>

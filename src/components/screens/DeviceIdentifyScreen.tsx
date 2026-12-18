@@ -169,7 +169,10 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  const isSmartphone = position.categoria === 'Smartphone';
+  const isSmartphone =
+    incidentType === 'no_coincide' && replacedModel.trim()
+      ? !/watch|reloj|band|pad|tablet|buds|clip|audio|openwear/i.test(replacedModel)
+      : position.categoria === 'Smartphone';
   const isWatch =
     position.categoria === 'Wearable' ||
     /watch|reloj|band/i.test(position.modeloOficial || '');
@@ -308,7 +311,7 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
   };
 
   const cleanImei = imei.trim();
-  const imeiRequired = !isDummy && incidentType === null;
+  const imeiRequired = !isDummy && (incidentType === null || incidentType === 'no_coincide');
   const imeiMissing = imeiRequired && (!cleanImei || cleanImei === '-');
   const imeiTooShort =
     !isDummy &&
@@ -604,7 +607,7 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
                     </span>
                   ) : (
                     <span className="text-[10px] font-bold text-slate-400">
-                      {incidentType ? 'Opcional con incidencia' : 'Obligatorio'}
+                      {incidentType && incidentType !== 'no_coincide' ? 'Opcional con incidencia' : 'Obligatorio'}
                     </span>
                   )}
                 </div>
