@@ -183,6 +183,7 @@ export const getStoreSpecificPlanogramImage = (
       if (isM1) return isCara2 ? PLANOGRAM_IMAGES.t1InvNoTtM1C2 : PLANOGRAM_IMAGES.t1InvClipNoTtM1C1;
       return null;
     case 'MIESD00177': // Media Mataró (Table 1 Con Clip Con Top Table invertida)
+    case 'MIESD00199': // Media Manresa (Table 1 Con Clip Con Top Table invertida, reutiliza Mataró)
       if (isM1) return isCara2 ? PLANOGRAM_IMAGES.t1InvTtM1C2 : PLANOGRAM_IMAGES.t1InvClipTtM1C1;
       return null;
     case 'MIESM00438': // Media Girona 3 (Table 1 Sin Clip Con Top Table invertida)

@@ -112,6 +112,21 @@ export class AuthService {
     if (!user) return true;
     const role = this.normalizeRole(user.rol);
 
+    // Acceso directo garantizado a Media Manresa (MIESD00199) para Miguel Mata, Antonio Benito y Ricardo Dahdah
+    const storeIdUp = (store.tiendaId || '').trim().toUpperCase();
+    const storeNameLow = (store.nombreTienda || '').trim().toLowerCase();
+    if (storeIdUp === 'MIESD00199' || storeNameLow.includes('media manresa')) {
+      const uName = (user.nombre || '').toLowerCase();
+      const uEmail = (user.email || '').toLowerCase();
+      if (
+        uName.includes('miguel') || uEmail.includes('miguel') ||
+        uName.includes('antonio') || uEmail.includes('antonio') ||
+        uName.includes('ricardo') || uEmail.includes('ricardo')
+      ) {
+        return true;
+      }
+    }
+
     // 1. Recopilar centros asignados expresamente para este usuario
     const userCenters: string[] = [];
     if (user.centrosAsignados && Array.isArray(user.centrosAsignados)) {

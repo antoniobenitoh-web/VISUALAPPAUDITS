@@ -119,6 +119,21 @@ export const INITIAL_STORES: StoreCenter[] = [
     "lastAuditDate": "2026-11-10"
   },
   {
+    "tiendaId": "MIESD00199",
+    "retailer": "MediaMarkt",
+    "nombreTienda": "Media Manresa",
+    "tipoEspacioId": "Table 1",
+    "zona": "Cataluña",
+    "region": "Noreste",
+    "totalPuestos": 21,
+    "availableSpaces": [
+      "MESA 1 · Cara 1",
+      "MESA 1 · Cara 2"
+    ],
+    "auditStatus": "Pendiente",
+    "hasPad8Pro": false
+  },
+  {
     "tiendaId": "MIESD00174",
     "retailer": "MediaMarkt",
     "nombreTienda": "Media Barcelona 5 Fontanella",
@@ -3299,58 +3314,58 @@ export const getPositionsForSpace = (
     { pinX: 62.6, pinY: 67.5 }  // 4. Redmi Pad 2 (Tablet derecha)
   ];
 
-  // Coordenadas calibradas lineales (balda superior izq -> der, luego balda inferior izq -> der)
-  // Ajustadas a los nuevos renders lineal_9.jpg, lineal_8.jpg, lineal_7.jpg y lineal_6.jpg
+  // Coordenadas calibradas alternas para Lineal Wearables (1 arriba, 2 abajo, 3 arriba, 4 abajo...):
+  // Ajustadas a los renders lineal_9.jpg, lineal_8.jpg, lineal_7.jpg y lineal_6.jpg
   const LINEAL_PINS_MAP: Record<number, Array<{ pinX: number; pinY: number }>> = {
-    // 9 posiciones: arriba (1, 2, 3, 4, 5), abajo (6, 7, 8, 9)
+    // 9 posiciones: arriba (1, 3, 5, 7, 9), abajo (2, 4, 6, 8)
     9: [
       { pinX: 21.0, pinY: 48.0 }, // Pos 1: Arriba 1
-      { pinX: 35.2, pinY: 48.0 }, // Pos 2: Arriba 2
-      { pinX: 53.2, pinY: 48.0 }, // Pos 3: Arriba 3
-      { pinX: 68.0, pinY: 48.0 }, // Pos 4: Arriba 4
-      { pinX: 82.0, pinY: 48.0 }, // Pos 5: Arriba 5
-      { pinX: 20.5, pinY: 81.5 }, // Pos 6: Abajo 1
-      { pinX: 37.0, pinY: 81.5 }, // Pos 7: Abajo 2
-      { pinX: 53.8, pinY: 81.5 }, // Pos 8: Abajo 3
-      { pinX: 69.8, pinY: 81.5 }  // Pos 9: Abajo 4
+      { pinX: 20.5, pinY: 81.5 }, // Pos 2: Abajo 1
+      { pinX: 35.2, pinY: 48.0 }, // Pos 3: Arriba 2
+      { pinX: 37.0, pinY: 81.5 }, // Pos 4: Abajo 2
+      { pinX: 53.2, pinY: 48.0 }, // Pos 5: Arriba 3
+      { pinX: 53.8, pinY: 81.5 }, // Pos 6: Abajo 3
+      { pinX: 68.0, pinY: 48.0 }, // Pos 7: Arriba 4
+      { pinX: 69.8, pinY: 81.5 }, // Pos 8: Abajo 4
+      { pinX: 82.0, pinY: 48.0 }  // Pos 9: Arriba 5
     ],
-    // 8 posiciones: arriba (1, 2, 3, 4), abajo (5, 6, 7, 8)
+    // 8 posiciones: arriba (1, 3, 5, 7), abajo (2, 4, 6, 8)
     8: [
       { pinX: 21.0, pinY: 48.0 }, // Pos 1: Arriba 1
-      { pinX: 35.2, pinY: 48.0 }, // Pos 2: Arriba 2
-      { pinX: 53.2, pinY: 48.0 }, // Pos 3: Arriba 3
-      { pinX: 68.0, pinY: 48.0 }, // Pos 4: Arriba 4
-      { pinX: 20.5, pinY: 81.5 }, // Pos 5: Abajo 1
-      { pinX: 37.0, pinY: 81.5 }, // Pos 6: Abajo 2
-      { pinX: 53.8, pinY: 81.5 }, // Pos 7: Abajo 3
+      { pinX: 20.5, pinY: 81.5 }, // Pos 2: Abajo 1
+      { pinX: 35.2, pinY: 48.0 }, // Pos 3: Arriba 2
+      { pinX: 37.0, pinY: 81.5 }, // Pos 4: Abajo 2
+      { pinX: 53.2, pinY: 48.0 }, // Pos 5: Arriba 3
+      { pinX: 53.8, pinY: 81.5 }, // Pos 6: Abajo 3
+      { pinX: 68.0, pinY: 48.0 }, // Pos 7: Arriba 4
       { pinX: 69.8, pinY: 81.5 }  // Pos 8: Abajo 4
     ],
-    // 7 posiciones: arriba (1, 2, 3, 4), abajo (5, 6, 7)
+    // 7 posiciones: arriba (1, 3, 5, 7), abajo (2, 4, 6)
     7: [
       { pinX: 21.0, pinY: 48.0 }, // Pos 1: Arriba 1
-      { pinX: 35.2, pinY: 48.0 }, // Pos 2: Arriba 2
-      { pinX: 53.2, pinY: 48.0 }, // Pos 3: Arriba 3
-      { pinX: 68.0, pinY: 48.0 }, // Pos 4: Arriba 4
-      { pinX: 20.5, pinY: 81.5 }, // Pos 5: Abajo 1
-      { pinX: 37.0, pinY: 81.5 }, // Pos 6: Abajo 2
-      { pinX: 53.8, pinY: 81.5 }  // Pos 7: Abajo 3
+      { pinX: 20.5, pinY: 81.5 }, // Pos 2: Abajo 1
+      { pinX: 35.2, pinY: 48.0 }, // Pos 3: Arriba 2
+      { pinX: 37.0, pinY: 81.5 }, // Pos 4: Abajo 2
+      { pinX: 53.2, pinY: 48.0 }, // Pos 5: Arriba 3
+      { pinX: 53.8, pinY: 81.5 }, // Pos 6: Abajo 3
+      { pinX: 68.0, pinY: 48.0 }  // Pos 7: Arriba 4
     ],
-    // 6 posiciones: arriba (1, 2, 3), abajo (4, 5, 6)
+    // 6 posiciones: arriba (1, 3, 5), abajo (2, 4, 6)
     6: [
       { pinX: 31.0, pinY: 48.0 }, // Pos 1: Arriba 1
-      { pinX: 48.2, pinY: 48.0 }, // Pos 2: Arriba 2
-      { pinX: 66.2, pinY: 48.0 }, // Pos 3: Arriba 3
-      { pinX: 31.8, pinY: 81.5 }, // Pos 4: Abajo 1
-      { pinX: 50.0, pinY: 81.5 }, // Pos 5: Abajo 2
+      { pinX: 31.8, pinY: 81.5 }, // Pos 2: Abajo 1
+      { pinX: 48.2, pinY: 48.0 }, // Pos 3: Arriba 2
+      { pinX: 50.0, pinY: 81.5 }, // Pos 4: Abajo 2
+      { pinX: 66.2, pinY: 48.0 }, // Pos 5: Arriba 3
       { pinX: 67.5, pinY: 81.5 }  // Pos 6: Abajo 3
     ],
-    // 5 posiciones: arriba (1, 2, 3), abajo (4, 5)
+    // 5 posiciones: arriba (1, 3, 5), abajo (2, 4)
     5: [
       { pinX: 31.0, pinY: 48.0 }, // Pos 1: Arriba 1
-      { pinX: 48.2, pinY: 48.0 }, // Pos 2: Arriba 2
-      { pinX: 66.2, pinY: 48.0 }, // Pos 3: Arriba 3
-      { pinX: 37.0, pinY: 81.5 }, // Pos 4: Abajo 1
-      { pinX: 58.0, pinY: 81.5 }  // Pos 5: Abajo 2
+      { pinX: 37.0, pinY: 81.5 }, // Pos 2: Abajo 1
+      { pinX: 48.2, pinY: 48.0 }, // Pos 3: Arriba 2
+      { pinX: 58.0, pinY: 81.5 }, // Pos 4: Abajo 2
+      { pinX: 66.2, pinY: 48.0 }  // Pos 5: Arriba 3
     ]
   };
 
@@ -3491,20 +3506,22 @@ export const getPositionsForSpace = (
       storeIdUpper === 'MIESD00114' ||
       storeIdUpper === 'MIESD00076' ||
       storeIdUpper === 'MIESD00177' ||
-      storeIdUpper === 'MIESM00438'
+      storeIdUpper === 'MIESM00438' ||
+      storeIdUpper === 'MIESD00199'
     ) {
       // Table 1 invertida — Mesa 1 Cara 2 (10 puestos derecha -> izquierda)
       const startC2 = pCara1Post.length + 1;
+      const isManresa = storeIdUpper === 'MIESD00199';
       const t1InvC2 = [
-        { device: 'Redmi Pad 2', dummy: false, category: 'Tablet' as ProductCategory, pinX: 85.8, pinY: 49.0 },
-        { device: 'Redmi 17 4G', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 76.8, pinY: 49.0 },
-        { device: 'Redmi Pad 2 Pro', dummy: false, category: 'Tablet' as ProductCategory, pinX: 66.2, pinY: 49.0 },
-        { device: 'Redmi 17 5G', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 56.0, pinY: 49.0 },
-        { device: 'Xiaomi Pad 8', dummy: false, category: 'Tablet' as ProductCategory, pinX: 44.6, pinY: 49.0 },
-        { device: 'Redmi Note 17 5G Purple', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 36.4, pinY: 49.0 },
-        { device: 'Redmi Buds 8', dummy: true, category: 'Audio' as ProductCategory, pinX: 27.4, pinY: 49.0 },
-        { device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 22.6, pinY: 49.0 },
-        { device: 'Redmi Note 17 Pro 5G Purple', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 18.0, pinY: 49.0 },
+        { device: isManresa ? 'Redmi 17 4G' : 'Redmi Pad 2', dummy: false, category: (isManresa ? 'Smartphone' : 'Tablet') as ProductCategory, pinX: isManresa ? 90.0 : 85.8, pinY: 49.0 },
+        { device: isManresa ? 'Redmi Pad 2' : 'Redmi 17 4G', dummy: false, category: (isManresa ? 'Tablet' : 'Smartphone') as ProductCategory, pinX: isManresa ? 81.2 : 76.8, pinY: 49.0 },
+        { device: isManresa ? 'Redmi 17 5G' : 'Redmi Pad 2 Pro', dummy: false, category: (isManresa ? 'Smartphone' : 'Tablet') as ProductCategory, pinX: isManresa ? 69.2 : 66.2, pinY: 49.0 },
+        { device: isManresa ? 'Redmi Pad 2 Pro' : 'Redmi 17 5G', dummy: false, category: (isManresa ? 'Tablet' : 'Smartphone') as ProductCategory, pinX: isManresa ? 59.0 : 56.0, pinY: 49.0 },
+        { device: isManresa ? 'Redmi Note 17 5G Purple' : 'Xiaomi Pad 8', dummy: false, category: (isManresa ? 'Smartphone' : 'Tablet') as ProductCategory, pinX: isManresa ? 46.8 : 44.6, pinY: 49.0 },
+        { device: isManresa ? 'Xiaomi Pad 8' : 'Redmi Note 17 5G Purple', dummy: false, category: (isManresa ? 'Tablet' : 'Smartphone') as ProductCategory, pinX: isManresa ? 37.8 : 36.4, pinY: 49.0 },
+        { device: 'Redmi Buds 8', dummy: true, category: 'Audio' as ProductCategory, pinX: 28.0, pinY: 49.0 },
+        { device: 'Redmi Watch 6', dummy: false, category: 'Wearable' as ProductCategory, pinX: 23.0, pinY: 49.0 },
+        { device: 'Redmi Note 17 Pro 5G Purple', dummy: true, category: 'Smartphone' as ProductCategory, pinX: 18.2, pinY: 49.0 },
         { device: 'Redmi Note 17 Pro 5G Blue', dummy: false, category: 'Smartphone' as ProductCategory, pinX: 13.4, pinY: 49.0 }
       ];
       pCara2Post = t1InvC2.map((item, index) => {

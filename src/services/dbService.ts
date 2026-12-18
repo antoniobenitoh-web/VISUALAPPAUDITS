@@ -125,6 +125,12 @@ export class DbService {
       localStorage.setItem(STORES_KEY, JSON.stringify(INITIAL_STORES));
     }
 
+    // Asegurar que tiendas nuevas añadidas en código (ej. Media Manresa MIESD00199) aparezcan aunque haya caché en localStorage
+    const manresaTemplate = INITIAL_STORES.find((s) => s.tiendaId === 'MIESD00199');
+    if (manresaTemplate && !stores.some((s) => s.tiendaId === 'MIESD00199')) {
+      stores = [...stores, manresaTemplate];
+    }
+
     // Auto-sanitizar tiendas (sin precargar auditorías antiguas de ciclos previos: todas empiezan de cero)
     return stores.map(s => this.sanitizeStore(s));
   }

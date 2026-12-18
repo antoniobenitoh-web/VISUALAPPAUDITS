@@ -246,6 +246,21 @@ export const X18_STORE_CAMPAIGN_CONFIG: Record<string, X18StoreCampaignConfig> =
     x18ProDummy: 1,
     x18ProMaxDummy: 1
   },
+  MIESD00199: {
+    storeId: 'MIESD00199',
+    storeName: 'Media Manresa',
+    active: true,
+    planogram: 'Table 1',
+    posmWall: false,
+    posmMiniWall: false,
+    posmColumnaCara1: false,
+    posmTopTableCara1: true,
+    hasXiaomiClip: true,
+    x18ProLdu: 0,
+    x18ProMaxLdu: 0,
+    x18ProDummy: 2,
+    x18ProMaxDummy: 2
+  },
   MIESD00178: {
     storeId: 'MIESD00178',
     storeName: 'Media Parets',
@@ -763,11 +778,12 @@ export const getImplantationPositionSpecsForStore = (
   const storeIdUpper = (typeof storeOrId === 'string' ? storeOrId : storeOrId?.tiendaId || '').trim().toUpperCase();
 
   // Table 1 (1 mesa) con mesas invertidas (derecha -> izquierda):
-  // ECI Can Dragó (MIESD00114), ECI Sabadell (MIESD00076), Media Mataró (MIESD00177) y Media Girona 3 (MIESM00438).
+  // ECI Can Dragó (MIESD00114), ECI Sabadell (MIESD00076), Media Mataró (MIESD00177), Media Manresa (MIESD00199) y Media Girona 3 (MIESM00438).
   if (
     storeIdUpper === 'MIESD00114' ||
     storeIdUpper === 'MIESD00076' ||
     storeIdUpper === 'MIESD00177' ||
+    storeIdUpper === 'MIESD00199' ||
     storeIdUpper === 'MIESM00438'
   ) {
     const mP1Dummy = cfg ? cfg.x18ProMaxLdu < 2 : true;
