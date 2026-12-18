@@ -63,9 +63,27 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
   const canDownloadExcel = normalizedRole === 'GPV' || normalizedRole === 'AM';
 
   const availableSpaces = useMemo(() => {
-    return store.availableSpaces && store.availableSpaces.length > 0
-      ? store.availableSpaces
-      : ['MESA 1 · Cara 1', 'MESA 1 · Cara 2', 'WALL', 'LINEAL SMARTWATCH'];
+    const raw =
+      store.availableSpaces && store.availableSpaces.length > 0
+        ? store.availableSpaces
+        : ['MESA 1', 'WALL', 'LINEAL SMARTWATCH'];
+
+    const list: string[] = [];
+    const hasMesa1 = raw.some((s) => s.toUpperCase().includes('MESA 1'));
+    const hasMesa2 = raw.some((s) => s.toUpperCase().includes('MESA 2'));
+    const hasMesa3 = raw.some((s) => s.toUpperCase().includes('MESA 3'));
+
+    if (hasMesa1) list.push('MESA 1');
+    if (hasMesa2) list.push('MESA 2');
+    if (hasMesa3) list.push('MESA 3');
+
+    raw.forEach((s) => {
+      const u = s.toUpperCase();
+      if (u.includes('MESA') || u.includes('COLUMNA')) return;
+      if (!list.includes(s)) list.push(s);
+    });
+
+    return list.length > 0 ? list : ['MESA 1'];
   }, [store.availableSpaces]);
 
   // Obtener todas las posiciones oficiales plasmadas en los planogramas de esta tienda
@@ -77,6 +95,24 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
     });
     return list;
   }, [store, availableSpaces]);
+
+  const normalizeMesaGroup = (mesaId: string | undefined): string => {
+    const u = (mesaId || '').trim().toUpperCase();
+    if (u.includes('MESA 1')) return 'MESA 1';
+    if (u.includes('MESA 2')) return 'MESA 2';
+    if (u.includes('MESA 3')) return 'MESA 3';
+    return u;
+  };
+
+  const findAuditStateForPos = (pos: PlanogramPosition): PositionAuditState | undefined => {
+    if (auditStates[pos.id]) return auditStates[pos.id];
+    const targetMesa = normalizeMesaGroup(pos.mesaId);
+    return Object.values(auditStates).find(
+      (a) =>
+        a.posicionId === pos.id ||
+        (normalizeMesaGroup(a.mesaId) === targetMesa && a.posicionNumero === pos.posicionNumero)
+    );
+  };
 
   const auditedList = Object.values(auditStates);
   const total = allStorePositions.length > 0 ? allStorePositions.length : (store.totalPuestos || 12);
@@ -92,14 +128,16 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
   const storePosmItems = useMemo(() => posmConfig?.elementos || [], [posmConfig]);
   const posmAuditedCount = storePosmItems.filter(it => posmDraft[it.id] && posmDraft[it.id].estadoVisual !== 'Pendiente').length;
 
-  // Lista consolidada de posiciones para reporte oficial (incluye todas las del planograma)
+  // Lista consolidada de posiciones para reporte oficial (incluye todas las del planograma sin perder ninguna)
   const fullStorePositionsList: PositionAuditState[] = useMemo(() => {
     if (allStorePositions.length === 0) return auditedList;
-    return allStorePositions.map(pos => {
-      const existing = auditStates[pos.id] || Object.values(auditStates).find(
-        a => a.posicionId === pos.id || (a.mesaId === pos.mesaId && a.posicionNumero === pos.posicionNumero)
-      );
-      if (existing) return existing;
+    const matchedIds = new Set<string>();
+    const mapped = allStorePositions.map(pos => {
+      const existing = findAuditStateForPos(pos);
+      if (existing) {
+        matchedIds.add(existing.posicionId);
+        return existing;
+      }
       return {
         posicionId: pos.id,
         mesaId: pos.mesaId,
@@ -113,6 +151,10 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
         fechaHora: new Date().toISOString()
       };
     });
+
+    // Red de seguridad: si quedara algún puesto auditado no emparejado, incluirlo igualmente
+    const unmatched = auditedList.filter((a) => !matchedIds.has(a.posicionId));
+    return [...mapped, ...unmatched];
   }, [allStorePositions, auditStates, auditedList, currentUser.nombre]);
 
   // Desglose ejecutivo por espacio / mesa (para revisión rápida y salto directo antes de enviar)
@@ -138,12 +180,7 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
 
   // Desglose de posiciones por categoría según el planograma real de la tienda
   const categoryBreakdown = useMemo(() => {
-    const isAudited = (pos: PlanogramPosition) => {
-      if (auditStates[pos.id]) return true;
-      return Object.values(auditStates).some(
-        a => a.posicionId === pos.id || (a.mesaId === pos.mesaId && a.posicionNumero === pos.posicionNumero)
-      );
-    };
+    const isAudited = (pos: PlanogramPosition) => Boolean(findAuditStateForPos(pos));
 
     // 1. Smartphones Xiaomi / Redmi
     const smartphonePositions = allStorePositions.filter(p => {

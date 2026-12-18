@@ -12,7 +12,7 @@ export default defineConfig({
       hour: '2-digit', 
       minute: '2-digit'
     })),
-    __APP_VERSION__: JSON.stringify('1.4.0')
+    __APP_VERSION__: JSON.stringify('1.4.1')
   },
   plugins: [
     react(),
