@@ -25,6 +25,7 @@ import { ImplantationOverviewScreen } from './components/screens/ImplantationOve
 import { SwapDeviceScreen } from './components/screens/SwapDeviceScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { PWAInstallPrompt } from './components/PWAInstallPrompt';
+import { UpdateBanner } from './components/UpdateBanner';
 import { Wifi, WifiOff, Settings } from 'lucide-react';
 
 export type AppStep = 
@@ -620,6 +621,9 @@ export const App: React.FC = () => {
           setCurrentStep('welcome');
         }}
       />
+
+      {/* Aviso automático cuando haya una nueva versión publicada */}
+      <UpdateBanner />
 
       {/* Notificación y Banner para instalar como App en smartphone */}
       <PWAInstallPrompt />

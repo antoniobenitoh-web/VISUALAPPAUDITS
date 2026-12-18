@@ -1,6 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import fs from 'fs'
+import path from 'path'
+
+const APP_VERSION = '1.4.2'
 
 export default defineConfig({
   base: './', // Permite despliegue estático en GitHub Pages, Vercel o Netlify
@@ -12,9 +16,21 @@ export default defineConfig({
       hour: '2-digit', 
       minute: '2-digit'
     })),
-    __APP_VERSION__: JSON.stringify('1.4.1')
+    __APP_VERSION__: JSON.stringify(APP_VERSION)
   },
   plugins: [
+    {
+      name: 'generate-version-json',
+      closeBundle() {
+        const outDir = path.resolve(__dirname, 'dist')
+        if (fs.existsSync(outDir)) {
+          fs.writeFileSync(
+            path.join(outDir, 'version.json'),
+            JSON.stringify({ version: APP_VERSION })
+          )
+        }
+      }
+    },
     react(),
     VitePWA({
       registerType: 'autoUpdate',
