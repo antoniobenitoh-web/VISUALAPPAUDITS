@@ -279,26 +279,19 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
   // 2. Finalizar, generar Excel en segundo plano, subir fotos y Excel a Google Drive, sincronizar Google Sheets
   const handleFinalizeAndSyncDrive = async () => {
     setIsExporting(true);
-    setSyncStatusMsg('Guardando auditoría...');
+    setSyncStatusMsg('Enviando reporte...');
     try {
       const record = buildAuditRecord();
 
       // Generar Excel en memoria para sincronizar con Google Drive (sin forzar descarga en el navegador)
       const { base64: excelBase64, filename: excelFilename } = await ExcelService.generateAuditExcelBase64(record);
 
-      setSyncStatusMsg('Preparando informe y fotos...');
+      setSyncStatusMsg('Enviando reporte...');
       const driveFolderId = DbService.getGoogleDriveFolderId(); // '1RNmY0KnIqtOV6zU0mu080bJKAFFEhRyD'
       const result = await SheetsService.syncAuditToSheets(record, {
         excelBase64,
         excelFilename,
-        driveFolderId,
-        onProgress: (done, totalPhotos) => {
-          setSyncStatusMsg(
-            totalPhotos > 0
-              ? `Subiendo fotos a Drive (${done}/${totalPhotos})...`
-              : 'Sincronizando con Google Drive...'
-          );
-        }
+        driveFolderId
       });
 
       if (!result.success) {
@@ -319,7 +312,7 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
       DbService.saveAuditRecord(record);
       DbService.clearDraft(store.tiendaId);
       DbService.clearAuditPosmDraft(store.tiendaId);
-      alert('Se ha guardado el reporte vigente en la aplicación. Revisa la conexión de red para sincronizar las fotos con Google Drive.');
+      alert('Se ha guardado el reporte vigente en la aplicación. Revisa la conexión de red para completar el envío.');
       setMode('drive_success');
     } finally {
       setIsExporting(false);
@@ -992,7 +985,7 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
                     Auditoría procesada y archivada internamente con éxito
                   </p>
                   <p className="text-[11px] text-emerald-700 mt-0.5">
-                    El informe Excel oficial y las fotografías de evidencia se han sincronizado con Google Drive y registrado en Google Sheets.
+                    El informe y las fotografías de evidencia se han enviado y registrado correctamente.
                   </p>
                 </div>
               </div>

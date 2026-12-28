@@ -131,14 +131,14 @@ export class SheetsService {
         success: true,
         driveFolderUrl: defaultDriveUrl,
         driveFileCount: photos.length + (options?.excelBase64 ? 1 : 0),
-        message: 'Auditoría, archivo Excel y fotos sincronizados con Google Drive y Sheets.'
+        message: 'Auditoría enviada y registrada correctamente.'
       };
     } catch (error) {
       console.error('Error al sincronizar con Google Sheets / Drive:', error);
       return {
         success: false,
         driveFolderUrl: defaultDriveUrl,
-        message: 'Error de red al sincronizar con Google Drive. Se guardará en cola.'
+        message: 'Error de red al enviar el reporte. Se guardará en cola para reintentarlo automáticamente.'
       };
     }
   }

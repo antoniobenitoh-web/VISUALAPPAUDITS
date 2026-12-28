@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import fs from 'fs'
 import path from 'path'
 
-const APP_VERSION = '1.4.5'
+const APP_VERSION = '1.4.6'
 
 export default defineConfig({
   base: './', // Permite despliegue estático en GitHub Pages, Vercel o Netlify
