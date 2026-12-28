@@ -1035,7 +1035,13 @@ export const DeviceReturnsScreen: React.FC<DeviceReturnsScreenProps> = ({
         isOpen={scannerOpen}
         onClose={() => setScannerOpen(false)}
         initialMode={effectiveCodeMode === 'imei' ? 'barcode' : 'ocr'}
-        deviceCategory={detectedCategory}
+        deviceCategory={
+          effectiveCodeMode === 'imei'
+            ? 'Smartphone'
+            : detectedCategory === 'Smartphone'
+            ? 'Tablet'
+            : detectedCategory
+        }
         onScanSuccess={scanned => {
           const clean =
             effectiveCodeMode === 'imei'

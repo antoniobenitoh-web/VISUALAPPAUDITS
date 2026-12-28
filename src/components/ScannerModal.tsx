@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 import {
   X,
   Camera,
@@ -12,7 +12,12 @@ import {
   Zap,
   RotateCcw
 } from 'lucide-react';
-import { ocrService, computeConsensusSerial, formatSerialGrouped } from '../services/ocrService';
+import {
+  ocrService,
+  computeConsensusSerial,
+  formatSerialGrouped,
+  validateImeiLuhn
+} from '../services/ocrService';
 
 interface ScannerModalProps {
   isOpen: boolean;
@@ -118,40 +123,81 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
     };
   }, [isOpen, mode]);
 
-  // 1. INICIAR ESCÁNER DE CÓDIGOS DE BARRA (CON FILTRO INTELIGENTE PARA SERIAL NUMBER DE XIAOMI CLIP / CAJAS)
+  // 1. INICIAR ESCÁNER DE CÓDIGOS DE BARRA (CON FILTRO INTELIGENTE PARA CAJAS IMEI1 / SN / EID)
   const startBarcodeScanner = async () => {
     await stopAll();
     setBarcodeHint(null);
     try {
-      const html5QrCode = new Html5Qrcode(scannerElementId);
+      const html5QrCode = new Html5Qrcode(scannerElementId, {
+        verbose: false,
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.QR_CODE
+        ],
+        useBarCodeDetectorIfSupported: true,
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+      });
       scannerRef.current = html5QrCode;
 
       const normalizeAndValidateScannedBarcode = (rawDecoded: string): string | null => {
         let clean = rawDecoded
           .trim()
-          .replace(/^S\/?N\s*[:.\-]?\s*/i, '')
+          .replace(/^(?:S\/?N|IMEI\s*1?|EID)\s*[:.\-]?\s*/i, '')
           .trim();
 
-        // Ignorar códigos QR con URLs (p. ej. "More info on mi.com" o descarga de app en cajas Xiaomi Clip)
+        // Ignorar códigos QR con URLs (p. ej. "More info on mi.com" o descarga de app en cajas Xiaomi)
         if (/^https?:\/\//i.test(clean) || /mi\.com/i.test(clean)) {
-          setBarcodeHint('Código QR ignorado · Enfoca el 1.er código de barras superior (SN)');
-          return null;
-        }
-
-        // Ignorar códigos EAN-13 (13 dígitos numéricos, p. ej. 6939093047620) y UPC/código intermedio de 12 dígitos (p. ej. 190997012541) o EAN-8
-        if (/^\d{13}$/.test(clean) || /^\d{12}$/.test(clean) || /^\d{8}$/.test(clean)) {
           setBarcodeHint(
-            `Código inferior (${clean}) ignorado · Apunta al 1.er código de barras superior (SN: 89924/...)`
+            deviceCategory === 'Smartphone'
+              ? 'Código QR ignorado · Apunta al código de barras central (IMEI1)'
+              : 'Código QR ignorado · Enfoca el 1.er código de barras superior (SN)'
           );
           return null;
         }
 
-        // Si el código de barras de S/N viene sin la barra '/' (5 dígitos + 14 caracteres alfanuméricos, ej. 89924CEAGDF6WC00945), insertar '/'
+        // Ignorar códigos EAN-13 (13 dígitos numéricos), UPC-12 y EAN-8
+        if (/^\d{13}$/.test(clean) || /^\d{12}$/.test(clean) || /^\d{8}$/.test(clean)) {
+          setBarcodeHint(
+            deviceCategory === 'Smartphone'
+              ? `Código EAN (${clean}) ignorado · Apunta al código central (IMEI1)`
+              : `Código inferior (${clean}) ignorado · Apunta al 1.er código de barras superior (SN)`
+          );
+          return null;
+        }
+
+        // Ignorar EID (>20 dígitos, ej. 89033023553429008800050315610141)
+        if (/^\d{16,}$/.test(clean)) {
+          setBarcodeHint(
+            deviceCategory === 'Smartphone'
+              ? 'Código EID ignorado · Apunta al código de barras del medio (IMEI1)'
+              : 'Código EID ignorado · Apunta al 1.er código de barras superior (SN)'
+          );
+          return null;
+        }
+
+        // En Smartphone solo aceptamos IMEI válido de 15 dígitos (Luhn), descartando el SN superior de la caja
+        if (deviceCategory === 'Smartphone') {
+          if (/^\d{15}$/.test(clean) && validateImeiLuhn(clean)) {
+            return clean;
+          }
+          setBarcodeHint('Código SN ignorado · Apunta al código central (IMEI1 de 15 dígitos)');
+          return null;
+        }
+
+        // Si el código de barras de S/N viene sin la barra '/' (5 dígitos + 9..15 alfanuméricos), insertar '/'
         if (/^\d{5}[A-Z0-9]{9,15}$/i.test(clean) && /[A-Z]/i.test(clean)) {
           clean = `${clean.slice(0, 5)}/${clean.slice(5)}`.toUpperCase();
         }
 
-        // Si es Audio (Xiaomi Clip), requerir formato de Número de Serie (con '/' o alfanumérico, no un código corto ni EAN)
+        // En Audio / Wearable / Tablet ignorar un IMEI puro de 15 dígitos si rozara el código central
+        if (/^\d{15}$/.test(clean) && validateImeiLuhn(clean)) {
+          setBarcodeHint('Código IMEI ignorado · Apunta al código superior (SN)');
+          return null;
+        }
+
+        // Si es Audio (Xiaomi Clip), requerir formato de Número de Serie (con '/' o alfanumérico)
         if (deviceCategory === 'Audio') {
           if (clean.includes('/') || (clean.length >= 10 && /[A-Z]/i.test(clean))) {
             return clean.toUpperCase();
@@ -168,9 +214,14 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
       await html5QrCode.start(
         { facingMode: 'environment' },
         {
-          fps: 20,
-          qrbox: { width: 300, height: 120 },
-          aspectRatio: 1.777778
+          fps: 25,
+          qrbox: { width: 300, height: deviceCategory === 'Smartphone' ? 76 : 100 },
+          aspectRatio: 1.777778,
+          videoConstraints: {
+            facingMode: { ideal: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          }
         },
         (decodedText) => {
           const validCode = normalizeAndValidateScannedBarcode(decodedText);
@@ -188,7 +239,21 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
         }
       );
 
-      // Asistencia simultánea OCR sobre el vídeo de código de barras para leer "SN: 89924/CEAGDF6WC00945" al instante
+      // Activar enfoque continuo en la pista de vídeo para mayor nitidez sobre cajas impresas
+      try {
+        const container = document.getElementById(scannerElementId);
+        const videoEl = container?.querySelector('video') as HTMLVideoElement | null;
+        const stream = videoEl?.srcObject as MediaStream | null;
+        const track = stream?.getVideoTracks?.()[0];
+        if (track && typeof track.applyConstraints === 'function') {
+          await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as any] });
+        }
+      } catch {
+        // Ignorar si el dispositivo no soporta focusMode continuous
+      }
+
+      // Asistencia simultánea OCR sobre el vídeo: en Smartphone busca IMEI1; en resto busca SN
+      const preferredOcrType: 'IMEI' | 'SN' = deviceCategory === 'Smartphone' ? 'IMEI' : 'SN';
       ocrIntervalRef.current = setInterval(async () => {
         if (isOcrProcessingRef.current) return;
         const container = document.getElementById(scannerElementId);
@@ -199,10 +264,8 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
         try {
           const canvas = buildCroppedFrameCanvas(videoEl, false);
           if (!canvas) return;
-          const { detected } = await ocrService.recognizeSnippet(canvas);
-          if (detected) {
-            // Si es Audio / Wearable / Tablet preferimos SN; si es Smartphone aceptamos IMEI o SN
-            if (deviceCategory === 'Audio' && detected.type !== 'SN') return;
+          const { detected } = await ocrService.recognizeSnippet(canvas, preferredOcrType);
+          if (detected && detected.type === preferredOcrType) {
             if (navigator.vibrate) {
               navigator.vibrate(70);
             }
@@ -624,10 +687,13 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                     Apunta al <strong className="text-sky-300">1.er código de barras superior (SN)</strong> de la caja de{' '}
                     <strong className="text-white">Xiaomi Clip</strong>
                   </>
+                ) : deviceCategory === 'Smartphone' ? (
+                  <>
+                    Apunta al <strong className="text-sky-300">código central (IMEI1)</strong> de la caja o a la pantalla <strong className="text-white">*#06#</strong>
+                  </>
                 ) : (
                   <>
-                    Apunta al <strong className="text-sky-300">código de barras</strong> del terminal o
-                    pantalla con <strong className="text-white">*#06#</strong>
+                    Apunta al <strong className="text-sky-300">código de barras</strong> de la caja o etiqueta
                   </>
                 )}
               </p>
@@ -637,6 +703,8 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
                     Lee automáticamente el Serial Number (ej.{' '}
                     <span className="font-mono text-teal-300 font-bold">89924/CEAGDF6WC00945</span>) e ignora el EAN inferior
                   </>
+                ) : deviceCategory === 'Smartphone' ? (
+                  'Ignora automáticamente SN (arriba) y EID (abajo) para capturar el IMEI1 sin fallos'
                 ) : (
                   'Lectura instantánea de IMEI o Número de Serie (S/N)'
                 )}

@@ -170,7 +170,10 @@ export function formatSerialGrouped(serial: string): string {
  * - Smart Band: "55453/DYAM"       + "\nJQ4TR19230" -> "55453/DYAMJQ4TR19230"
  * - Tablet:     "75789/05Z400407"                   -> "75789/05Z400407"
  */
-export function findSerialOrImeiInText(rawText: string): ExtractedCode | null {
+export function findSerialOrImeiInText(
+  rawText: string,
+  preferredType?: 'IMEI' | 'SN'
+): ExtractedCode | null {
   if (!rawText) return null;
 
   const cleanedText = rawText
@@ -183,6 +186,32 @@ export function findSerialOrImeiInText(rawText: string): ExtractedCode | null {
     .split(/[\r\n]+/)
     .map((l) => l.trim())
     .filter(Boolean);
+
+  // Si se solicita explícitamente IMEI (Smartphone en caja o pantalla *#06#),
+  // priorizar IMEI1 / IMEI e ignorar por completo SN y EID (números >15 dígitos).
+  if (preferredType === 'IMEI') {
+    const labeledImeiMatch = cleanedText.match(/IMEI\s*1?\s*[:.\-]?\s*(\d{15})\b/i);
+    if (labeledImeiMatch && validateImeiLuhn(labeledImeiMatch[1])) {
+      return { value: labeledImeiMatch[1], type: 'IMEI', rawText };
+    }
+
+    // Eliminar bloques EID o cadenas >=16 dígitos para no extraer falsos IMEIs del EID
+    const textWithoutLongNumbers = cleanedText
+      .replace(/\bEID\b\s*[:.\-]?\s*\d{16,40}/gi, ' ')
+      .replace(/\b\d{16,40}\b/g, ' ')
+      .toUpperCase()
+      .replace(/[\r\n]+/g, ' ');
+
+    const exact15Matches = textWithoutLongNumbers.match(/\b\d{15}\b/g);
+    if (exact15Matches) {
+      for (const cand of exact15Matches) {
+        if (validateImeiLuhn(cand)) {
+          return { value: cand, type: 'IMEI', rawText };
+        }
+      }
+    }
+    return null;
+  }
 
   // ---------------------------------------------------------------------------
   // 1. DETECCIÓN MULTI-LÍNEA (PRIORIZA UNIR LÍNEA 1 + LÍNEA 2 ANTES DE CORTAR)
@@ -265,25 +294,23 @@ export function findSerialOrImeiInText(rawText: string): ExtractedCode | null {
     if (candSingle) return { value: candSingle, type: 'SN', rawText };
   }
 
+  if (preferredType === 'SN') {
+    return null;
+  }
+
   // ---------------------------------------------------------------------------
   // 3. BÚSQUEDA DE IMEIs DE 15 DÍGITOS (CON VALIDACIÓN MATEMÁTICA LUHN)
   // ---------------------------------------------------------------------------
-  const normalized = cleanedText.toUpperCase().replace(/[\r\n]+/g, ' ');
+  const normalized = cleanedText
+    .replace(/\bEID\b\s*[:.\-]?\s*\d{16,40}/gi, ' ')
+    .replace(/\b\d{16,40}\b/g, ' ')
+    .toUpperCase()
+    .replace(/[\r\n]+/g, ' ');
   const candidateDigits = normalized.match(/\b\d{15}\b/g);
   if (candidateDigits) {
     for (const cand of candidateDigits) {
       if (validateImeiLuhn(cand)) {
         return { value: cand, type: 'IMEI', rawText };
-      }
-    }
-  }
-
-  const digitsOnly = cleanedText.replace(/\D/g, '');
-  if (digitsOnly.length >= 15) {
-    for (let i = 0; i <= digitsOnly.length - 15; i++) {
-      const sub = digitsOnly.slice(i, i + 15);
-      if (validateImeiLuhn(sub)) {
-        return { value: sub, type: 'IMEI', rawText };
       }
     }
   }
@@ -327,14 +354,17 @@ class OcrService {
   /**
    * Procesa un canvas o imagen con OCR y busca automáticamente el S/N o IMEI
    */
-  public async recognizeSnippet(canvasOrBlob: HTMLCanvasElement | Blob | string): Promise<{
+  public async recognizeSnippet(
+    canvasOrBlob: HTMLCanvasElement | Blob | string,
+    preferredType?: 'IMEI' | 'SN'
+  ): Promise<{
     rawText: string;
     detected: ExtractedCode | null;
   }> {
     const worker = await this.getWorker();
     const result = await worker.recognize(canvasOrBlob);
     const rawText = result?.data?.text || '';
-    const detected = findSerialOrImeiInText(rawText);
+    const detected = findSerialOrImeiInText(rawText, preferredType);
     return { rawText, detected };
   }
 
