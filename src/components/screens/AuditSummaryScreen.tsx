@@ -62,7 +62,7 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
   const [syncStatusMsg, setSyncStatusMsg] = useState<string>('');
 
   const normalizedRole = AuthService.normalizeRole(currentUser?.rol);
-  const canDownloadExcel = normalizedRole === 'GPV' || normalizedRole === 'AM';
+  const canDownloadExcel = normalizedRole === 'GPV' || normalizedRole === 'AM' || normalizedRole === 'SuperAdmin';
 
   const availableSpaces = useMemo(() => {
     const raw =
@@ -286,13 +286,24 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
       // Generar Excel en memoria para sincronizar con Google Drive (sin forzar descarga en el navegador)
       const { base64: excelBase64, filename: excelFilename } = await ExcelService.generateAuditExcelBase64(record);
 
-      setSyncStatusMsg('Sincronizando y guardando...');
+      setSyncStatusMsg('Preparando informe y fotos...');
       const driveFolderId = DbService.getGoogleDriveFolderId(); // '1RNmY0KnIqtOV6zU0mu080bJKAFFEhRyD'
       const result = await SheetsService.syncAuditToSheets(record, {
         excelBase64,
         excelFilename,
-        driveFolderId
+        driveFolderId,
+        onProgress: (done, totalPhotos) => {
+          setSyncStatusMsg(
+            totalPhotos > 0
+              ? `Subiendo fotos a Drive (${done}/${totalPhotos})...`
+              : 'Sincronizando con Google Drive...'
+          );
+        }
       });
+
+      if (!result.success) {
+        record.sincronizadoSheets = false;
+      }
 
       // Guardar auditoría localmente y vaciar borrador
       DbService.saveAuditRecord(record);
@@ -961,17 +972,31 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
           <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-sm space-y-4">
             
             {/* Aviso de procesamiento interno en Google Drive */}
-            <div className="flex items-center gap-3 p-3.5 bg-emerald-50/90 border border-emerald-200/90 rounded-xl text-emerald-800 text-xs">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-              <div className="flex-1">
-                <p className="font-bold text-emerald-950 text-xs sm:text-sm">
-                  Auditoría procesada y archivada internamente con éxito
-                </p>
-                <p className="text-[11px] text-emerald-700 mt-0.5">
-                  El informe Excel oficial y las fotografías de evidencia se han sincronizado con Google Drive y registrado en Google Sheets.
-                </p>
+            {syncResult && !syncResult.success ? (
+              <div className="flex items-center gap-3 p-3.5 bg-amber-50/90 border border-amber-200/90 rounded-xl text-amber-900 text-xs">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+                <div className="flex-1">
+                  <p className="font-bold text-amber-950 text-xs sm:text-sm">
+                    Auditoría guardada en el dispositivo (pendiente de envío)
+                  </p>
+                  <p className="text-[11px] text-amber-800 mt-0.5">
+                    {syncResult.message || 'Sin conexión estable. Se sincronizará automáticamente al recuperar la conexión.'}
+                  </p>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center gap-3 p-3.5 bg-emerald-50/90 border border-emerald-200/90 rounded-xl text-emerald-800 text-xs">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <div className="flex-1">
+                  <p className="font-bold text-emerald-950 text-xs sm:text-sm">
+                    Auditoría procesada y archivada internamente con éxito
+                  </p>
+                  <p className="text-[11px] text-emerald-700 mt-0.5">
+                    El informe Excel oficial y las fotografías de evidencia se han sincronizado con Google Drive y registrado en Google Sheets.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Botones de acción directos */}
             <div className="space-y-2.5 pt-1">

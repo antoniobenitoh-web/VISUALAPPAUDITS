@@ -150,10 +150,16 @@ export const App: React.FC = () => {
     // Limpiar cualquier borrador antiguo almacenado en caché persistente
     DbService.purgeLegacyLocalStorageDrafts();
 
-    const handleOnline = () => setIsOnline(true);
+    const handleOnline = () => {
+      setIsOnline(true);
+      SheetsService.processPendingQueue().catch(() => {});
+    };
     const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    if (navigator.onLine) {
+      SheetsService.processPendingQueue().catch(() => {});
+    }
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
@@ -421,12 +427,11 @@ export const App: React.FC = () => {
               alt="Salesland"
               className="h-6 sm:h-7 w-auto object-contain cursor-pointer"
               onClick={() => {
-                if (selectedStore) {
-                  DbService.clearDraft(selectedStore.tiendaId);
-                  DbService.clearAuditPosmDraft(selectedStore.tiendaId);
-                  DbService.clearImplantationDraft(selectedStore.tiendaId);
-                }
-                setCurrentStep('welcome');
+                // Volver a la vista de tiendas conservando intacto cualquier borrador en curso
+                setSelectedPosition(null);
+                setSelectedSwapAssignment(null);
+                setIsViewingSentSummary(false);
+                setCurrentStep('store_select');
               }}
             />
             <div className="h-4 w-px bg-white/20 hidden sm:block" />
@@ -482,6 +487,10 @@ export const App: React.FC = () => {
               onSelectUser={(u) => {
                 AuthService.setActiveUser(u);
                 setCurrentUser(u);
+              }}
+              onCatalogSynced={(freshUsers, freshStores) => {
+                if (freshUsers.length > 0) setUsers(freshUsers);
+                if (freshStores.length > 0) setStores(freshStores);
               }}
               onStart={() => setCurrentStep('store_select')}
             />

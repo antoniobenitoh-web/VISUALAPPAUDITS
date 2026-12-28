@@ -129,10 +129,11 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
   const [modalStore, setModalStore] = useState<StoreCenter | null>(null);
   const [exportingExcelId, setExportingExcelId] = useState<string | null>(null);
 
+  const normalizedRole = AuthService.normalizeRole(currentUser?.rol);
   const canDownloadExcel =
-    currentUser.rol === 'GPV' ||
-    currentUser.rol === 'AM' ||
-    currentUser.rol === 'SUPERADMIN';
+    normalizedRole === 'GPV' ||
+    normalizedRole === 'AM' ||
+    normalizedRole === 'SuperAdmin';
 
   const handleQuickExportExcel = async (
     store: StoreCenter,

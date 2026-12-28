@@ -4,6 +4,14 @@ import { DbService } from './dbService';
 const ACTIVE_USER_KEY = 'brand_audit_active_user';
 
 export class AuthService {
+  static hasSavedActiveUser(): boolean {
+    try {
+      return Boolean(localStorage.getItem(ACTIVE_USER_KEY));
+    } catch {
+      return false;
+    }
+  }
+
   static getActiveUser(): UserProfile {
     const raw = localStorage.getItem(ACTIVE_USER_KEY);
     if (raw) {
@@ -13,9 +21,7 @@ export class AuthService {
         // fallback
       }
     }
-    const defaultUser = DbService.getUsers()[0];
-    this.setActiveUser(defaultUser);
-    return defaultUser;
+    return DbService.getUsers()[0];
   }
 
   static setActiveUser(user: UserProfile) {

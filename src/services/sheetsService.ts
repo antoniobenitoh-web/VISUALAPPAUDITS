@@ -9,6 +9,7 @@ export interface SyncAuditOptions {
   excelBase64?: string;
   excelFilename?: string;
   driveFolderId?: string;
+  onProgress?: (uploadedPhotos: number, totalPhotos: number) => void;
 }
 
 export interface SyncAuditResult {
@@ -60,13 +61,43 @@ export class SheetsService {
       };
     }
 
+    if (!navigator.onLine) {
+      return {
+        success: false,
+        driveFolderUrl: defaultDriveUrl,
+        message: 'Sin conexión a Internet. El reporte queda guardado en cola para enviarse al recuperar red.'
+      };
+    }
+
+    const postBatchWithRetry = async (batchBody: string, retries = 1): Promise<void> => {
+      try {
+        await fetch(webhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: batchBody,
+          mode: 'no-cors' // Google Apps Script webhooks devuelven redirect 302
+        });
+      } catch (err) {
+        if (retries > 0) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          return postBatchWithRetry(batchBody, retries - 1);
+        }
+        throw err;
+      }
+    };
+
     try {
-      const response = await fetch(webhookUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'text/plain;charset=utf-8'
-        },
-        body: JSON.stringify({
+      const BATCH_SIZE = 10;
+      const totalBatches = Math.max(1, Math.ceil(photos.length / BATCH_SIZE));
+
+      for (let i = 0; i < totalBatches; i++) {
+        const start = i * BATCH_SIZE;
+        const photoBatch = photos.slice(start, start + BATCH_SIZE);
+        const includeExcel = i === 0 && Boolean(options?.excelBase64);
+
+        const body = JSON.stringify({
           action: 'POST_AUDIT_LOG',
           payload: {
             auditId: audit.auditId,
@@ -80,17 +111,20 @@ export class SheetsService {
             okCount: audit.okCount,
             incidenciasCount: audit.incidenciasCount,
             pendientesCount: audit.pendientesCount,
-            positions: audit.positions,
+            positions: i === 0 ? audit.positions : [],
             driveFolderId: driveFolderId,
-            excelFile: options?.excelBase64 ? {
-              filename: options.excelFilename,
-              base64: options.excelBase64
+            excelFile: includeExcel ? {
+              filename: options?.excelFilename,
+              base64: options?.excelBase64
             } : undefined,
-            photos: photos
+            photos: photoBatch
           }
-        }),
-        mode: 'no-cors' // Google Apps Script webhooks devuelven redirect 302
-      });
+        });
+
+        await postBatchWithRetry(body, 1);
+        const uploadedSoFar = Math.min(photos.length, start + photoBatch.length);
+        options?.onProgress?.(uploadedSoFar, photos.length);
+      }
 
       DbService.removeAuditFromQueue(audit.auditId);
       return {
@@ -113,13 +147,14 @@ export class SheetsService {
    * Procesa la cola de auditorías pendientes generadas en modo offline
    */
   static async processPendingQueue(): Promise<number> {
+    if (!navigator.onLine) return 0;
     const queue = DbService.getSyncQueue();
     if (queue.length === 0) return 0;
 
     let synced = 0;
     for (const record of queue) {
-      const ok = await this.syncAuditToSheets(record);
-      if (ok) synced++;
+      const res = await this.syncAuditToSheets(record);
+      if (res.success) synced++;
     }
     return synced;
   }

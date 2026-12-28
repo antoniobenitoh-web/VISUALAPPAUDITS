@@ -1,12 +1,16 @@
 import React, { useState } from 'react';
-import { UserProfile } from '../../types';
+import { StoreCenter, UserProfile } from '../../types';
+import { AuthService } from '../../services/authService';
+import { SheetsService } from '../../services/sheetsService';
+import { DbService } from '../../services/dbService';
 import { SaleslandLogo, XiaomiLogo } from '../SaleslandBrandLogos';
-import { Lock, Eye, EyeOff } from 'lucide-react';
+import { Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 
 interface WelcomeScreenProps {
   currentUser: UserProfile;
   users: UserProfile[];
   onSelectUser: (user: UserProfile) => void;
+  onCatalogSynced?: (users: UserProfile[], stores: StoreCenter[]) => void;
   onStart: () => void;
 }
 
@@ -14,15 +18,19 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
   currentUser,
   users,
   onSelectUser,
+  onCatalogSynced,
   onStart
 }) => {
-  const [username, setUsername] = useState(currentUser?.email || '');
-  const [password, setPassword] = useState(currentUser?.password || '');
+  const hasSavedSession = AuthService.hasSavedActiveUser();
+  const [username, setUsername] = useState(hasSavedSession ? (currentUser?.email || '') : '');
+  const [password, setPassword] = useState(hasSavedSession ? (currentUser?.password || '') : '');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [isCheckingUsers, setIsCheckingUsers] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isCheckingUsers) return;
     setLoginError(null);
 
     const cleanUser = username.trim().toLowerCase();
@@ -31,10 +39,29 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
       return;
     }
 
+    const findUserInList = (list: UserProfile[]) =>
+      list.find(
+        u => u.email.toLowerCase() === cleanUser || u.nombre.toLowerCase() === cleanUser
+      );
+
     // Buscar si existe en la lista de usuarios cargada de Google Sheets
-    const matchedUser = users.find(
-      u => u.email.toLowerCase() === cleanUser || u.nombre.toLowerCase() === cleanUser
-    );
+    let matchedUser = findUserInList(users);
+
+    // Si es un móvil nuevo y aún no han terminado de bajar los usuarios de Sheets, sincronizar antes de rechazar
+    if (!matchedUser && navigator.onLine) {
+      setIsCheckingUsers(true);
+      try {
+        const data = await SheetsService.refreshCatalogFromSheets();
+        const freshUsers = data?.users && data.users.length > 0 ? data.users : DbService.getUsers();
+        const freshStores = data?.stores && data.stores.length > 0 ? DbService.mergeBuiltInStores(data.stores) : DbService.getStores();
+        onCatalogSynced?.(freshUsers, freshStores);
+        matchedUser = findUserInList(freshUsers);
+      } catch {
+        // continuar con la lista local
+      } finally {
+        setIsCheckingUsers(false);
+      }
+    }
 
     if (matchedUser) {
       const uName = (matchedUser.nombre || '').toLowerCase();
@@ -220,7 +247,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
           {/* Botón de Acceso / Comenzar en Turquesa */}
           <button
             type="submit"
-            className="w-full bg-[#009ca6] hover:bg-[#008992] active:scale-[0.98] text-white font-extrabold py-4 px-6 rounded-2xl shadow-xl shadow-[#009ca6]/30 transition-all text-sm sm:text-base flex items-center justify-center cursor-pointer mt-2"
+            disabled={isCheckingUsers}
+            className="w-full bg-[#009ca6] hover:bg-[#008992] active:scale-[0.98] disabled:opacity-75 text-white font-extrabold py-4 px-6 rounded-2xl shadow-xl shadow-[#009ca6]/30 transition-all text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer mt-2"
             style={{
               backgroundColor: '#00a2ac',
               color: '#ffffff',
@@ -229,11 +257,18 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
               fontWeight: 800,
               fontSize: '16px',
               border: 'none',
-              cursor: 'pointer',
+              cursor: isCheckingUsers ? 'wait' : 'pointer',
               boxShadow: '0 6px 20px rgba(0, 162, 172, 0.35)'
             }}
           >
-            Comenzar
+            {isCheckingUsers ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span>Conectando...</span>
+              </>
+            ) : (
+              'Comenzar'
+            )}
           </button>
         </form>
 

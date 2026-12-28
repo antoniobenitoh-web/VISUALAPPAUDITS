@@ -270,8 +270,8 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
     const vw = video.videoWidth || 1280;
     const vh = video.videoHeight || 720;
 
-    // Capturar directamente a máx. 900px para evitar saturar la RAM del móvil tras 50+ fotos
-    const maxDim = 900;
+    // Capturar directamente a máx. 800px para optimizar memoria y subida en datos móviles
+    const maxDim = 800;
     let outW = vw;
     let outH = vh;
     if (outW > maxDim || outH > maxDim) {
@@ -301,7 +301,7 @@ export const DeviceIdentifyScreen: React.FC<DeviceIdentifyScreenProps> = ({
       ctx.drawImage(video, 0, 0, outW, outH);
     }
 
-    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.68);
+    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.62);
     // Liberar memoria GPU/canvas de inmediato
     canvas.width = 0;
     canvas.height = 0;
