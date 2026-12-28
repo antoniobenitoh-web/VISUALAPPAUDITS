@@ -5,7 +5,8 @@ import {
   PositionAuditState,
   StoreCenter,
   UserProfile,
-  VisualElementAuditState
+  VisualElementAuditState,
+  DeviceReturnBatchItem
 } from '../types';
 import { INITIAL_STORES, INITIAL_USERS } from '../data/defaultData';
 import { SEED_AUDITS } from '../data/seedAudits';
@@ -595,5 +596,34 @@ export class DbService {
   static getLatestImplantationForStore(tiendaId: string): ImplantationRecord | null {
     const history = this.getImplantationHistory();
     return history.find((r) => r.tiendaId === tiendaId) || null;
+  }
+
+  // =========================================================================
+  // PERSISTENCIA DE DEVOLUCIONES DE DISPOSITIVOS (GPV / AM / SUPERADMIN)
+  // =========================================================================
+
+  static getReturnsBatchDraft(): DeviceReturnBatchItem[] {
+    try {
+      const raw = localStorage.getItem('brand_returns_batch_draft_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  static saveReturnsBatchDraft(items: DeviceReturnBatchItem[]): void {
+    try {
+      localStorage.setItem('brand_returns_batch_draft_v1', JSON.stringify(items));
+    } catch (e) {
+      console.warn('Error guardando borrador de devoluciones:', e);
+    }
+  }
+
+  static clearReturnsBatchDraft(): void {
+    try {
+      localStorage.removeItem('brand_returns_batch_draft_v1');
+    } catch {}
   }
 }

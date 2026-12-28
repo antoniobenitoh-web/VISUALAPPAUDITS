@@ -23,6 +23,7 @@ import { DeviceIdentifyScreen } from './components/screens/DeviceIdentifyScreen'
 import { AuditSummaryScreen } from './components/screens/AuditSummaryScreen';
 import { ImplantationOverviewScreen } from './components/screens/ImplantationOverviewScreen';
 import { SwapDeviceScreen } from './components/screens/SwapDeviceScreen';
+import { DeviceReturnsScreen } from './components/screens/DeviceReturnsScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { PWAInstallPrompt } from './components/PWAInstallPrompt';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -35,7 +36,8 @@ export type AppStep =
   | 'device_identify'           // Pantalla 5-8: Escáner IMEI / Teclado manual / Foto (Auditoría Completa)
   | 'audit_summary'             // Pantalla 9-11: Resumen de auditoría y resultado (Auditoría Completa)
   | 'implantation_overview'     // Módulo Nueva Implantación: Vista 3D / Lista Swap + Parte Visual (PLV)
-  | 'implantation_swap_device'; // Módulo Nueva Implantación: Paso 1 OUT (Retirada) + Paso 2 IN (Instalación)
+  | 'implantation_swap_device'  // Módulo Nueva Implantación: Paso 1 OUT (Retirada) + Paso 2 IN (Instalación)
+  | 'device_returns';           // Módulo exclusivo GPV/AM/SuperAdmin: Gestión de Devoluciones y descarga Excel
 
 const SESSION_KEY = 'brand_audit_active_session';
 
@@ -502,10 +504,19 @@ export const App: React.FC = () => {
               stores={stores}
               onSelectStore={handleSelectStore}
               onSelectStoreMode={handleSelectStoreMode}
+              onOpenReturns={() => setCurrentStep('device_returns')}
               onBack={() => {
                 clearSavedNavSession();
                 setCurrentStep('welcome');
               }}
+            />
+          )}
+
+          {currentStep === 'device_returns' && (
+            <DeviceReturnsScreen
+              currentUser={currentUser}
+              stores={stores}
+              onBack={() => setCurrentStep('store_select')}
             />
           )}
 

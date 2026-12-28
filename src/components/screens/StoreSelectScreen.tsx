@@ -25,7 +25,8 @@ import {
   Lock,
   AlertTriangle,
   RotateCcw,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Package
 } from 'lucide-react';
 
 interface StoreSelectScreenProps {
@@ -33,6 +34,7 @@ interface StoreSelectScreenProps {
   stores: StoreCenter[];
   onSelectStore: (store: StoreCenter) => void;
   onSelectStoreMode?: (store: StoreCenter, mode: AuditWorkflowMode) => void;
+  onOpenReturns?: () => void;
   onBack: () => void;
 }
 
@@ -122,6 +124,7 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
   stores,
   onSelectStore,
   onSelectStoreMode,
+  onOpenReturns,
   onBack
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -134,6 +137,8 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
     normalizedRole === 'GPV' ||
     normalizedRole === 'AM' ||
     normalizedRole === 'SuperAdmin';
+  const canManageReturns = canDownloadExcel;
+  const returnsDraftCount = DbService.getReturnsBatchDraft().length;
 
   const handleQuickExportExcel = async (
     store: StoreCenter,
@@ -167,7 +172,7 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
   const accessibleStores = AuthService.filterStoresForUser(currentUser, storeCatalog);
 
   // Vista dedicada "Mi Tienda" para todos los promotores con 1 sola tienda asignada
-  if (accessibleStores.length === 1) {
+  if (accessibleStores.length === 1 && normalizedRole === 'Promotor') {
     const myStore = accessibleStores[0];
     const latestAudit = DbService.getLatestAuditForStore(myStore.tiendaId);
     const draftMeta = DbService.getDraftMeta(myStore.tiendaId);
@@ -426,6 +431,39 @@ export const StoreSelectScreen: React.FC<StoreSelectScreenProps> = ({
           </div>
         </div>
       </div>
+
+      {/* ACCESO EXCLUSIVO GPV / AM / SUPERADMIN: GESTIÓN DE DEVOLUCIÓN DE DISPOSITIVOS */}
+      {canManageReturns && onOpenReturns && (
+        <div className="px-4 sm:px-6 pt-3 pb-1 bg-slate-50/80">
+          <button
+            type="button"
+            onClick={onOpenReturns}
+            className="w-full text-left bg-gradient-to-r from-[#072431] via-[#104a60] to-[#009ca6] hover:brightness-110 active:scale-[0.995] text-white rounded-2xl p-3.5 sm:px-5 sm:py-4 shadow-md transition flex items-center justify-between gap-3 cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                <Package className="w-5 h-5 text-teal-200" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs sm:text-sm font-black text-white">
+                    Gestión de Devolución de Dispositivos
+                  </span>
+                  {returnsDraftCount > 0 && (
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400 text-slate-950">
+                      {returnsDraftCount} en lote
+                    </span>
+                  )}
+                </div>
+                <span className="block text-[11px] text-teal-100/90 truncate">
+                  Escanea IMEI o N.º de Serie por tienda y descarga el Excel de devoluciones
+                </span>
+              </div>
+            </div>
+            <ChevronRight className="w-5 h-5 text-teal-200 shrink-0" />
+          </button>
+        </div>
+      )}
 
       {/* BARRA DE BÚSQUEDA Y FILTRADO POR RETAILER */}
       <div className="p-4 sm:px-6 sm:py-4 bg-slate-50/80 border-b border-slate-200/80 space-y-3">

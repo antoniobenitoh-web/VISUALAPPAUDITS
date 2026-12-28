@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { AuditRecord, PositionAuditState } from '../types';
+import { AuditRecord, DeviceReturnBatchItem, PositionAuditState, UserProfile } from '../types';
 
 export class ExcelService {
   /**
@@ -310,6 +310,164 @@ export class ExcelService {
    */
   static async exportAuditReport(audit: AuditRecord) {
     const { blob, filename } = await this.generateAuditExcelBase64(audit);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  }
+
+  /**
+   * Construye el Excel corporativo de Devolución de Dispositivos (GPV / AM / SuperAdmin)
+   */
+  static buildReturnsWorkbook(items: DeviceReturnBatchItem[], exportedBy: UserProfile): ExcelJS.Workbook {
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Salesland Retail Audit PWA';
+    workbook.created = new Date();
+
+    const sheet = workbook.addWorksheet('Devolución Dispositivos', {
+      views: [{ showGridLines: true }]
+    });
+
+    sheet.mergeCells('A1:H1');
+    const titleCell = sheet.getCell('A1');
+    titleCell.value = 'REPORTE DE DEVOLUCIÓN DE DISPOSITIVOS · BRAND SPACES';
+    titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF072431' } };
+    titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    sheet.getRow(1).height = 30;
+
+    sheet.mergeCells('A2:H2');
+    const subCell = sheet.getCell('A2');
+    subCell.value = `Generado por: ${exportedBy?.nombre || 'Responsable'} (${exportedBy?.email || ''}) | Fecha: ${new Date().toLocaleString('es-ES')} | Total equipos: ${items.length}`;
+    subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FFE5E7EB' } };
+    subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF104A60' } };
+    subCell.alignment = { horizontal: 'center', vertical: 'middle' };
+    sheet.getRow(2).height = 20;
+
+    const lduCount = items.filter(i => i.tipoMaterial === 'LDU').length;
+    const dummyOrOtherCount = items.length - lduCount;
+    const withBoxCount = items.filter(i => i.tieneCaja).length;
+
+    const kpiRow = 4;
+    sheet.getCell(`A${kpiRow}`).value = 'Total Equipos:';
+    sheet.getCell(`B${kpiRow}`).value = items.length;
+    sheet.getCell(`C${kpiRow}`).value = 'LDU:';
+    sheet.getCell(`D${kpiRow}`).value = lduCount;
+    sheet.getCell(`E${kpiRow}`).value = 'Maqueta / Otro:';
+    sheet.getCell(`F${kpiRow}`).value = dummyOrOtherCount;
+    sheet.getCell(`G${kpiRow}`).value = 'Con Caja (Sí):';
+    sheet.getCell(`H${kpiRow}`).value = withBoxCount;
+
+    ['A', 'C', 'E', 'G'].forEach(col => {
+      sheet.getCell(`${col}${kpiRow}`).font = { bold: true };
+    });
+
+    const headers = [
+      'Fecha',
+      'GPV',
+      'Tienda',
+      'Tipo Material',
+      'Descripción Material',
+      'IMEI',
+      'N.º de Serie',
+      '¿Tiene Caja?'
+    ];
+
+    const headerRowIdx = 6;
+    const headerRow = sheet.getRow(headerRowIdx);
+    headerRow.values = headers;
+    headerRow.height = 26;
+
+    headerRow.eachCell((cell, colNum) => {
+      cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF111827' } };
+      cell.alignment = {
+        horizontal: [1, 4, 8].includes(colNum) ? 'center' : 'left',
+        vertical: 'middle'
+      };
+      cell.border = {
+        top: { style: 'thin', color: { argb: 'FF4B5563' } },
+        bottom: { style: 'medium', color: { argb: 'FF000000' } }
+      };
+    });
+
+    let currentRowIdx = 7;
+    items.forEach(item => {
+      const row = sheet.getRow(currentRowIdx);
+      const imeiVal = item.imei ? String(item.imei) : (item.tipoMaterial === 'Maqueta' ? 'Exento' : '-');
+      const serialVal = item.serialNumber ? String(item.serialNumber) : (item.tipoMaterial === 'Maqueta' ? 'Exento' : '-');
+
+      row.values = [
+        item.fecha,
+        item.gpvNombre,
+        item.tiendaNombre,
+        item.tipoMaterial,
+        item.modelo,
+        imeiVal,
+        serialVal,
+        item.tieneCaja ? 'SÍ' : 'NO'
+      ];
+
+      row.eachCell((cell, colNum) => {
+        cell.font = { name: 'Calibri', size: 10 };
+        cell.alignment = {
+          horizontal: [1, 4, 8].includes(colNum) ? 'center' : 'left',
+          vertical: 'middle'
+        };
+        cell.border = {
+          bottom: { style: 'thin', color: { argb: 'FFE5E7EB' } }
+        };
+
+        // Forzar formato texto en IMEI y N.º de Serie para evitar notación científica
+        if (colNum === 6 || colNum === 7) {
+          cell.numFmt = '@';
+        }
+
+        if (colNum === 8) {
+          cell.font = { name: 'Calibri', size: 10, bold: true };
+          if (item.tieneCaja) {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+            cell.font = { bold: true, color: { argb: 'FF065F46' } };
+          } else {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+            cell.font = { bold: true, color: { argb: 'FF92400E' } };
+          }
+        }
+      });
+
+      currentRowIdx++;
+    });
+
+    sheet.autoFilter = `A6:H${Math.max(6, currentRowIdx - 1)}`;
+
+    sheet.columns = [
+      { width: 14 }, // Fecha
+      { width: 22 }, // GPV
+      { width: 28 }, // Tienda
+      { width: 15 }, // Tipo Material
+      { width: 32 }, // Descripción Material
+      { width: 22 }, // IMEI
+      { width: 26 }, // N.º de Serie
+      { width: 14 }  // ¿Tiene Caja?
+    ];
+
+    return workbook;
+  }
+
+  /**
+   * Genera y descarga el archivo Excel de Devoluciones de Dispositivos (.xlsx)
+   */
+  static async exportReturnsBatchExcel(items: DeviceReturnBatchItem[], exportedBy: UserProfile): Promise<void> {
+    const workbook = this.buildReturnsWorkbook(items, exportedBy);
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const cleanDate = new Date().toISOString().slice(0, 10);
+    const filename = `Devoluciones_Dispositivos_${cleanDate}.xlsx`;
+
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

@@ -314,3 +314,21 @@ export interface ImplantationRecord {
   sincronizadoSheets: boolean;
 }
 
+export type ReturnMaterialType = 'LDU' | 'Maqueta' | 'Otro';
+
+export interface DeviceReturnBatchItem {
+  id: string;
+  fecha: string;
+  gpvNombre: string;
+  tiendaNombre: string;
+  tiendaId?: string;
+  retailer?: string;
+  tipoMaterial: ReturnMaterialType;
+  modelo: string;
+  categoria: ProductCategory;
+  imei: string;
+  serialNumber: string;
+  tieneCaja: boolean;
+  createdAt: string;
+}
+
