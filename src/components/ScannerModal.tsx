@@ -47,6 +47,9 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
   const [pendingConfirmCode, setPendingConfirmCode] = useState<string | null>(null);
   const [ocrZoom, setOcrZoom] = useState<number>(deviceCategory === 'Wearable' ? 2 : 1);
   const [ocrZoomCaps, setOcrZoomCaps] = useState<{ min: number; max: number } | null>(null);
+  const [barcodeZoom, setBarcodeZoom] = useState<number>(1.5);
+  const [barcodeZoomCaps, setBarcodeZoomCaps] = useState<{ min: number; max: number } | null>(null);
+  const [isBarcodeOcrCapturing, setIsBarcodeOcrCapturing] = useState<boolean>(false);
   const [isInstantCapturing, setIsInstantCapturing] = useState<boolean>(false);
   const [barcodeHint, setBarcodeHint] = useState<string | null>(null);
 
@@ -123,19 +126,26 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
     };
   }, [isOpen, mode]);
 
-  // 1. INICIAR ESCÁNER DE CÓDIGOS DE BARRA (CON FILTRO INTELIGENTE PARA CAJAS IMEI1 / SN / EID)
+  // 1. INICIAR ESCÁNER DE CÓDIGOS DE BARRA (DEDICADO A CODE-128 PARA CAJAS Y PANTALLAS *#06#)
   const startBarcodeScanner = async () => {
     await stopAll();
     setBarcodeHint(null);
+    setBarcodeZoomCaps(null);
+    setBarcodeZoom(1.5);
     try {
+      const formats =
+        deviceCategory === 'Smartphone'
+          ? [Html5QrcodeSupportedFormats.CODE_128]
+          : [
+              Html5QrcodeSupportedFormats.CODE_128,
+              Html5QrcodeSupportedFormats.CODE_39,
+              Html5QrcodeSupportedFormats.EAN_13,
+              Html5QrcodeSupportedFormats.QR_CODE
+            ];
+
       const html5QrCode = new Html5Qrcode(scannerElementId, {
         verbose: false,
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.QR_CODE
-        ],
+        formatsToSupport: formats,
         useBarCodeDetectorIfSupported: true,
         experimentalFeatures: { useBarCodeDetectorIfSupported: true }
       });
@@ -215,8 +225,8 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
         { facingMode: 'environment' },
         {
           fps: 25,
-          qrbox: { width: 300, height: deviceCategory === 'Smartphone' ? 76 : 100 },
-          aspectRatio: 1.777778,
+          qrbox: { width: 290, height: deviceCategory === 'Smartphone' ? 95 : 105 },
+          disableFlip: true,
           videoConstraints: {
             facingMode: { ideal: 'environment' },
             width: { ideal: 1920 },
@@ -239,46 +249,57 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
         }
       );
 
-      // Activar enfoque continuo en la pista de vídeo para mayor nitidez sobre cajas impresas
+      // Activar enfoque continuo y zoom óptico 1.5x (si la cámara lo soporta) para leer barras finas de cajas al instante
       try {
         const container = document.getElementById(scannerElementId);
         const videoEl = container?.querySelector('video') as HTMLVideoElement | null;
         const stream = videoEl?.srcObject as MediaStream | null;
         const track = stream?.getVideoTracks?.()[0];
         if (track && typeof track.applyConstraints === 'function') {
-          await track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as any] });
+          const caps = typeof track.getCapabilities === 'function' ? (track.getCapabilities() as any) : null;
+          const advanced: any[] = [{ focusMode: 'continuous' }];
+          if (caps?.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
+            setBarcodeZoomCaps({ min: caps.zoom.min, max: caps.zoom.max });
+            const initialZ = deviceCategory === 'Smartphone' ? 1.5 : 1;
+            const clamped = Math.max(caps.zoom.min, Math.min(caps.zoom.max, initialZ));
+            setBarcodeZoom(clamped);
+            advanced.push({ zoom: clamped });
+          }
+          await track.applyConstraints({ advanced });
         }
       } catch {
-        // Ignorar si el dispositivo no soporta focusMode continuous
+        // Ignorar si el dispositivo no soporta focusMode/zoom
       }
 
-      // Asistencia simultánea OCR sobre el vídeo: en Smartphone busca IMEI1; en resto busca SN
-      const preferredOcrType: 'IMEI' | 'SN' = deviceCategory === 'Smartphone' ? 'IMEI' : 'SN';
-      ocrIntervalRef.current = setInterval(async () => {
-        if (isOcrProcessingRef.current) return;
-        const container = document.getElementById(scannerElementId);
-        const videoEl = container?.querySelector('video') as HTMLVideoElement | null;
-        if (!videoEl || videoEl.readyState < 2 || videoEl.videoWidth === 0) return;
+      // En Smartphone NO competimos con Tesseract OCR en segundo plano (deja el 100% de CPU al código de barras Code-128).
+      // Solo mantenemos asistencia OCR continua para cajas de Audio (Xiaomi Clip).
+      if (deviceCategory === 'Audio') {
+        ocrIntervalRef.current = setInterval(async () => {
+          if (isOcrProcessingRef.current) return;
+          const container = document.getElementById(scannerElementId);
+          const videoEl = container?.querySelector('video') as HTMLVideoElement | null;
+          if (!videoEl || videoEl.readyState < 2 || videoEl.videoWidth === 0) return;
 
-        isOcrProcessingRef.current = true;
-        try {
-          const canvas = buildCroppedFrameCanvas(videoEl, false);
-          if (!canvas) return;
-          const { detected } = await ocrService.recognizeSnippet(canvas, preferredOcrType);
-          if (detected && detected.type === preferredOcrType) {
-            if (navigator.vibrate) {
-              navigator.vibrate(70);
+          isOcrProcessingRef.current = true;
+          try {
+            const canvas = buildCroppedFrameCanvas(videoEl, false);
+            if (!canvas) return;
+            const { detected } = await ocrService.recognizeSnippet(canvas, 'SN');
+            if (detected && detected.type === 'SN') {
+              if (navigator.vibrate) {
+                navigator.vibrate(70);
+              }
+              onScanSuccess(detected.value);
+              stopAll();
+              onClose();
             }
-            onScanSuccess(detected.value);
-            stopAll();
-            onClose();
+          } catch {
+            // Ignorar errores puntuales de frame
+          } finally {
+            isOcrProcessingRef.current = false;
           }
-        } catch {
-          // Ignorar errores puntuales de frame
-        } finally {
-          isOcrProcessingRef.current = false;
-        }
-      }, 280);
+        }, 320);
+      }
     } catch (err: any) {
       console.error('Error al inicializar cámara de código de barras:', err);
       setErrorMsg('No se pudo acceder a la cámara. Revisa los permisos en tu navegador.');
@@ -794,9 +815,85 @@ export const ScannerModal: React.FC<ScannerModalProps> = ({
               </>
             )}
 
-            {/* 2. MODO BARCODE: Html5QrCode Container */}
-            {mode === 'barcode' && <div id={scannerElementId} className="w-full" />}
+            {/* 2. MODO BARCODE: Html5QrCode Container + Zoom óptico si disponible */}
+            {mode === 'barcode' && (
+              <>
+                <div id={scannerElementId} className="w-full" />
+                {barcodeZoomCaps && (
+                  <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1 bg-black/65 backdrop-blur-md p-1 rounded-full border border-white/15">
+                    {[1, 1.5, 2].map((z) => {
+                      const active = Math.abs(barcodeZoom - z) < 0.2;
+                      return (
+                        <button
+                          key={z}
+                          type="button"
+                          onClick={async () => {
+                            const container = document.getElementById(scannerElementId);
+                            const videoEl = container?.querySelector('video') as HTMLVideoElement | null;
+                            const stream = videoEl?.srcObject as MediaStream | null;
+                            const track = stream?.getVideoTracks?.()[0];
+                            if (track && typeof track.applyConstraints === 'function') {
+                              const clamped = Math.max(barcodeZoomCaps.min, Math.min(barcodeZoomCaps.max, z));
+                              setBarcodeZoom(clamped);
+                              try {
+                                await track.applyConstraints({ advanced: [{ zoom: clamped } as any] });
+                              } catch {}
+                            }
+                          }}
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-black transition cursor-pointer ${
+                            active ? 'bg-[#ff6900] text-white shadow-xs' : 'text-white/75 hover:text-white'
+                          }`}
+                        >
+                          {z}x
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            )}
           </div>
+
+          {/* Botón de respaldo puntual OCR solo si el usuario lo pulsa (no roba CPU mientras lee barras) */}
+          {mode === 'barcode' && deviceCategory === 'Smartphone' && (
+            <button
+              type="button"
+              disabled={isBarcodeOcrCapturing}
+              onClick={async () => {
+                const container = document.getElementById(scannerElementId);
+                const videoEl = container?.querySelector('video') as HTMLVideoElement | null;
+                if (!videoEl || videoEl.readyState < 2 || videoEl.videoWidth === 0) return;
+                setIsBarcodeOcrCapturing(true);
+                setBarcodeHint('Leyendo texto IMEI1 de la etiqueta...');
+                try {
+                  const canvas = buildCroppedFrameCanvas(videoEl, false);
+                  if (canvas) {
+                    const { detected } = await ocrService.recognizeSnippet(canvas, 'IMEI');
+                    if (detected && detected.type === 'IMEI') {
+                      if (navigator.vibrate) navigator.vibrate(70);
+                      onScanSuccess(detected.value);
+                      stopAll();
+                      onClose();
+                      return;
+                    }
+                  }
+                  setBarcodeHint('No se leyó el IMEI impreso. Apunta recto a las barras de IMEI1.');
+                } catch {
+                  setBarcodeHint('Error al leer texto. Sigue apuntando al código de barras.');
+                } finally {
+                  setIsBarcodeOcrCapturing(false);
+                }
+              }}
+              className="mt-2.5 w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer border border-slate-700"
+            >
+              <Zap className="w-3.5 h-3.5 text-teal-400" />
+              <span>
+                {isBarcodeOcrCapturing
+                  ? 'Leyendo IMEI1 impreso...'
+                  : '¿No lee las barras? Leer IMEI1 impreso'}
+              </span>
+            </button>
+          )}
 
           {/* TARJETA DE VERIFICACIÓN RÁPIDA EN 1 TOQUE (CUANDO EL CONSENSO FIJA EL S/N) */}
           {mode === 'ocr' && pendingConfirmCode ? (
