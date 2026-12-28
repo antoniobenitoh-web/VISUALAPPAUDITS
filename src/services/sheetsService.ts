@@ -37,9 +37,9 @@ export class SheetsService {
     const driveFolderId = options?.driveFolderId || DbService.getGoogleDriveFolderId();
     const defaultDriveUrl = `https://drive.google.com/drive/folders/${driveFolderId}`;
 
-    // Extraer y formatear fotos según nomenclatura oficial: [Modelo]_[IMEI_o_Pos].jpg
+    // Extraer y formatear solo fotos reales en base64 según nomenclatura oficial: [Modelo]_[IMEI_o_Pos].jpg
     const photos = (audit.positions || [])
-      .filter(p => Boolean(p.fotoEvidenciaUrl))
+      .filter(p => Boolean(p.fotoEvidenciaUrl) && p.fotoEvidenciaUrl!.startsWith('data:image'))
       .map(p => {
         const cleanModel = (p.modeloOficial || 'Dispositivo').replace(/[^a-zA-Z0-9]/g, '');
         const cleanImei = (p.imeiSerial || '').replace(/[^a-zA-Z0-9]/g, '_');
@@ -69,35 +69,55 @@ export class SheetsService {
       };
     }
 
-    const postBatchWithRetry = async (batchBody: string, retries = 1): Promise<void> => {
-      try {
-        await fetch(webhookUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'text/plain;charset=utf-8'
-          },
-          body: batchBody,
-          mode: 'no-cors' // Google Apps Script webhooks devuelven redirect 302
-        });
-      } catch (err) {
-        if (retries > 0) {
-          await new Promise(resolve => setTimeout(resolve, 1000));
-          return postBatchWithRetry(batchBody, retries - 1);
-        }
-        throw err;
-      }
+    const postBatch = async (batchBody: string): Promise<void> => {
+      await fetch(webhookUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: batchBody,
+        mode: 'no-cors' // Google Apps Script webhooks devuelven redirect 302
+      });
     };
 
     try {
-      const BATCH_SIZE = 10;
-      const totalBatches = Math.max(1, Math.ceil(photos.length / BATCH_SIZE));
+      // Eliminar las fotos base64 de `positions` para evitar duplicar ~10-15 MB en la petición inicial
+      const lightweightPositions = (audit.positions || []).map(({ fotoEvidenciaUrl: _omit, ...rest }) => rest);
 
-      for (let i = 0; i < totalBatches; i++) {
-        const start = i * BATCH_SIZE;
-        const photoBatch = photos.slice(start, start + BATCH_SIZE);
-        const includeExcel = i === 0 && Boolean(options?.excelBase64);
+      // Lote 0: crear carpeta del centro/fecha y subir únicamente el Excel oficial (rápido y sin saturar)
+      const headerBody = JSON.stringify({
+        action: 'POST_AUDIT_LOG',
+        payload: {
+          auditId: audit.auditId,
+          tiendaId: audit.tiendaId,
+          nombreTienda: audit.nombreTienda,
+          retailer: audit.retailer,
+          usuarioEmail: audit.usuarioEmail,
+          usuarioNombre: audit.usuarioNombre,
+          fechaHora: audit.fechaHora,
+          totalPosiciones: audit.totalPosiciones,
+          okCount: audit.okCount,
+          incidenciasCount: audit.incidenciasCount,
+          pendientesCount: audit.pendientesCount,
+          positions: lightweightPositions,
+          driveFolderId: driveFolderId,
+          excelFile: options?.excelBase64 ? {
+            filename: options.excelFilename,
+            base64: options.excelBase64
+          } : undefined,
+          photos: []
+        }
+      });
 
-        const body = JSON.stringify({
+      await postBatch(headerBody);
+      options?.onProgress?.(0, photos.length);
+
+      // Lotes siguientes: subir las fotos de 5 en 5 (~350-500 KB cada bloque) para evitar caídas en tiendas de 3 mesas
+      const PHOTO_BATCH_SIZE = 5;
+      for (let i = 0; i < photos.length; i += PHOTO_BATCH_SIZE) {
+        await new Promise(resolve => setTimeout(resolve, 350));
+        const photoBatch = photos.slice(i, i + PHOTO_BATCH_SIZE);
+        const photoBody = JSON.stringify({
           action: 'POST_AUDIT_LOG',
           payload: {
             auditId: audit.auditId,
@@ -111,18 +131,14 @@ export class SheetsService {
             okCount: audit.okCount,
             incidenciasCount: audit.incidenciasCount,
             pendientesCount: audit.pendientesCount,
-            positions: i === 0 ? audit.positions : [],
+            positions: [],
             driveFolderId: driveFolderId,
-            excelFile: includeExcel ? {
-              filename: options?.excelFilename,
-              base64: options?.excelBase64
-            } : undefined,
             photos: photoBatch
           }
         });
 
-        await postBatchWithRetry(body, 1);
-        const uploadedSoFar = Math.min(photos.length, start + photoBatch.length);
+        await postBatch(photoBody);
+        const uploadedSoFar = Math.min(photos.length, i + photoBatch.length);
         options?.onProgress?.(uploadedSoFar, photos.length);
       }
 

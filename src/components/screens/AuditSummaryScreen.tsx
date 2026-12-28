@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { StoreCenter, PositionAuditState, UserProfile, PlanogramPosition, AuditRecord } from '../../types';
 import { ExcelService } from '../../services/excelService';
 import { DbService } from '../../services/dbService';
@@ -60,6 +60,8 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
   const [isExporting, setIsExporting] = useState(false);
   const [syncResult, setSyncResult] = useState<SyncAuditResult | null>(null);
   const [syncStatusMsg, setSyncStatusMsg] = useState<string>('');
+  const isSubmittingRef = useRef(false);
+  const hasSubmittedRef = useRef(false);
 
   const normalizedRole = AuthService.normalizeRole(currentUser?.rol);
   const canDownloadExcel = normalizedRole === 'GPV' || normalizedRole === 'AM' || normalizedRole === 'SuperAdmin';
@@ -278,6 +280,8 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
 
   // 2. Finalizar, generar Excel en segundo plano, subir fotos y Excel a Google Drive, sincronizar Google Sheets
   const handleFinalizeAndSyncDrive = async () => {
+    if (isReadOnly || isSubmittingRef.current || hasSubmittedRef.current) return;
+    isSubmittingRef.current = true;
     setIsExporting(true);
     setSyncStatusMsg('Enviando reporte...');
     try {
@@ -296,6 +300,8 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
 
       if (!result.success) {
         record.sincronizadoSheets = false;
+      } else {
+        hasSubmittedRef.current = true;
       }
 
       // Guardar auditoría localmente y vaciar borrador
@@ -315,6 +321,7 @@ export const AuditSummaryScreen: React.FC<AuditSummaryScreenProps> = ({
       alert('Se ha guardado el reporte vigente en la aplicación. Revisa la conexión de red para completar el envío.');
       setMode('drive_success');
     } finally {
+      isSubmittingRef.current = false;
       setIsExporting(false);
       setSyncStatusMsg('');
     }
